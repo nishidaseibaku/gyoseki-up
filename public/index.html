@@ -366,7 +366,11 @@
             background-image: linear-gradient(#f1f3f5 1px, transparent 1px), linear-gradient(90deg, #f1f3f5 1px, transparent 1px); background-size: 14px 14px; }
         .fb-thumb svg { width: 100%; height: 100%; display: block; }
         .fb-card-del { position: absolute; top: 8px; right: 8px; opacity: 0; transition: opacity .12s; }
-        .fb-card:hover .fb-card-del, .fb-card:focus-within .fb-card-del { opacity: 1; }
+        .fb-card-ren { position: absolute; top: 8px; right: 50px; opacity: 0; transition: opacity .12s; }
+        .fb-card:hover .fb-card-del, .fb-card:focus-within .fb-card-del, .fb-card:hover .fb-card-ren, .fb-card:focus-within .fb-card-ren { opacity: 1; }
+        .fb-name-chip { position: absolute; top: 16px; left: 16px; z-index: 5; max-width: min(46vw, 420px); border-radius: 999px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+        .fb-dialog-back { position: fixed; inset: 0; z-index: 2200; background: rgba(15, 23, 42, .45); display: flex; align-items: center; justify-content: center; }
+        .fb-dialog { width: min(92vw, 380px); }
         .fb-stage { position: relative; width: 100%; overflow: hidden; background-color: #fff;
             background-image: linear-gradient(#eef0f3 1px, transparent 1px), linear-gradient(90deg, #eef0f3 1px, transparent 1px);
             background-size: 16px 16px; }
@@ -511,6 +515,7 @@
 
         <!-- 特性要因図の初回チュートリアル(上のチュートリアルとは別) -->
         <fishbone-tutorial></fishbone-tutorial>
+        <fishbone-name-dialog></fishbone-name-dialog>
     </div>
 
     <div id="fb-print"></div>
@@ -1051,6 +1056,24 @@
         </div>
     </script>
 
+    <script type="text/x-template" id="fishbone-name-dialog-template">
+        <div v-if="dlg.open" class="fb-dialog-back" @mousedown.self="cancel">
+            <div class="card fb-dialog" role="dialog" aria-modal="true">
+                <div class="card-body">
+                    <h6 class="mb-3">{{ dlg.heading }}</h6>
+                    <label for="fbNameInput" class="form-label small text-muted">名前（任意）</label>
+                    <input id="fbNameInput" ref="inputRef" class="form-control" v-model="dlg.value" maxlength="40" placeholder="例: 納期遅れの原因"
+                           @keydown.enter.prevent="ok" @keydown.esc.prevent="cancel">
+                    <div class="form-text">未入力でもかまいません。その場合は、図の「結果(頭)」の文字を名前として表示します。</div>
+                    <div class="d-flex justify-content-end gap-2 mt-3">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" @click="cancel">キャンセル</button>
+                        <button type="button" class="btn btn-primary btn-sm" @click="ok">{{ dlg.okLabel }}</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </script>
+
     <script type="text/x-template" id="fishbone-list-template">
         <div>
             <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
@@ -1082,9 +1105,10 @@
                             </svg>
                         </div>
                         <div class="card-body">
-                            <div class="fw-bold text-truncate">{{ d.title || '(無題)' }}</div>
+                            <div class="fw-bold text-truncate">{{ displayName(d) }}</div>
                             <div class="small text-muted">骨 {{ count(d) }}本　{{ formatTime(d.updatedAt) }}</div>
                         </div>
+                        <button class="btn btn-sm btn-light border fb-card-ren" title="名前を変更" @click.stop="renameDiagram(d)"><i class="bi bi-pencil"></i></button>
                         <button class="btn btn-sm btn-light border fb-card-del" title="削除" @click.stop="deleteDiagram(d)"><i class="bi bi-trash text-danger"></i></button>
                     </div>
                 </div>
@@ -1094,6 +1118,7 @@
 
     <script type="text/x-template" id="fishbone-editor-template">
         <div id="fbStage" class="fb-stage" ref="stageRef" :style="{ height: stageH + 'px' }">
+            <button id="fbNameChip" class="btn btn-light border shadow-sm fb-name-chip" @click="renameCurrent" title="名前を変更"><i class="bi bi-pencil me-2"></i>{{ diagLabel }}</button>
             <div class="fb-float">
                 <div class="fb-float-row">
                     <div id="fbHistory" class="btn-group shadow-sm fb-history" role="group">
@@ -2335,18 +2360,21 @@
                     return onSnapshot(diagramsCol(), snap => {
                         cb(snap.docs.map(d => {
                             const v = d.data();
-                            return { id: d.id, title: v.title || '', updatedAt: v.updatedAt && v.updatedAt.toMillis ? v.updatedAt.toMillis() : Date.now() };
+                            return { id: d.id, title: v.title || '', name: v.name || '', updatedAt: v.updatedAt && v.updatedAt.toMillis ? v.updatedAt.toMillis() : Date.now() };
                         }).sort((a, b) => b.updatedAt - a.updatedAt));
                     }, onError);
                 },
                 async getBones(id) { return recsOf(await getDocs(bonesCol(id))); },
-                async create(root) {
+                async create(root, name) {
                     const ref = doc(diagramsCol()), recs = flatten(root);
                     const batch = writeBatch(db);
-                    batch.set(ref, { title: root.text, updatedAt: serverTimestamp() });
+                    batch.set(ref, { title: root.text, name: name || '', updatedAt: serverTimestamp() });
                     Object.values(recs).forEach(r => batch.set(doc(bonesCol(ref.id), r.id), r));
                     await batch.commit();
                     return ref.id;
+                },
+                async rename(id, name) {
+                    await setDoc(doc(diagramsCol(), id), { name: name || '', updatedAt: serverTimestamp() }, { merge: true });
                 },
                 async remove(id) {
                     const snap = await getDocs(bonesCol(id));
@@ -2501,6 +2529,31 @@
                 }
             };
 
+            /* ============ 名前の入力ダイアログ ============
+               新規作成時と、あとから変更するときに使う。名前は任意(未入力なら「結果」の文字を名前として表示する)。 */
+            const fbDialog = Vue.reactive({ open: false, heading: '', okLabel: '', value: '' });
+            let fbDialogResolve = null;
+            // 決定すると入力した名前(空文字もあり)、キャンセルすると null を返す
+            const askName = (heading, okLabel, value = '') => new Promise(resolve => {
+                if (fbDialogResolve) fbDialogResolve(null);
+                fbDialogResolve = resolve;
+                Object.assign(fbDialog, { open: true, heading, okLabel, value });
+            });
+            const displayName = (d) => d.name || d.title || '(無題)';
+            const FishboneNameDialog = {
+                template: '#fishbone-name-dialog-template',
+                setup() {
+                    const inputRef = ref(null);
+                    watch(() => fbDialog.open, async (o) => {
+                        if (!o) return;
+                        await Vue.nextTick();
+                        if (inputRef.value) { inputRef.value.focus(); inputRef.value.select(); }
+                    });
+                    const close = (v) => { fbDialog.open = false; const r = fbDialogResolve; fbDialogResolve = null; if (r) r(v); };
+                    return { dlg: fbDialog, inputRef, ok: () => close(fbDialog.value.trim()), cancel: () => close(null) };
+                }
+            };
+
             /* ============ 一覧(デッキ)画面 ============ */
             const FishboneList = {
                 template: '#fishbone-list-template',
@@ -2565,9 +2618,12 @@
                     const open = (id) => router.push('/fishbone/' + id);
                     const createDiagram = async () => {
                         const inTutorial = fbTut.active;
+                        // チュートリアル中は名前を聞かない(練習用の図は最後に削除する)
+                        const name = inTutorial ? '' : await askName('新しい特性要因図', '作成');
+                        if (name === null) return;
                         try {
                             pendingEditRoot = true;
-                            const id = await FBData.create(mk('結果'));
+                            const id = await FBData.create(mk('結果'), name);
                             if (inTutorial) {                              // チュートリアルで作った練習用の図として記録する
                                 fbTutDiagramId.value = id;
                                 try { localStorage.setItem(FB_TUTORIAL_TMP_KEY, id); } catch (e) { /* 無視 */ }
@@ -2576,15 +2632,22 @@
                         } catch (e) { pendingEditRoot = false; console.error(e); alert('作成できませんでした。'); }
                     };
                     const createSample = async () => {
-                        try { open(await FBData.create(sampleRoot())); }
+                        const name = await askName('サンプルから作成', '作成');
+                        if (name === null) return;
+                        try { open(await FBData.create(sampleRoot(), name)); }
                         catch (e) { console.error(e); alert('作成できませんでした。'); }
+                    };
+                    const renameDiagram = async (d) => {
+                        const name = await askName('名前を変更', '保存', d.name || '');
+                        if (name === null) return;
+                        try { await FBData.rename(d.id, name); } catch (e) { console.error(e); alert('名前を変更できませんでした。'); }
                     };
                     const deleteDiagram = async (d) => {
                         const isPractice = d.id === fbTutDiagramId.value;      // チュートリアルの練習用の図は、確認なしで削除する
-                        if (!isPractice && !confirm(`「${d.title || '(無題)'}」を削除しますか？\nこの図は他の人からも見えなくなります。`)) return;
+                        if (!isPractice && !confirm(`「${displayName(d)}」を削除しますか？\nこの図は他の人からも見えなくなります。`)) return;
                         try { await FBData.remove(d.id); if (isPractice) fbTutForgetDiagram(); } catch (e) { console.error(e); alert('削除できませんでした。'); }
                     };
-                    return { diagrams, loadError, formatTime, thumb, count, open, createDiagram, createSample, deleteDiagram, startTutorial, tutDiagramId: fbTutDiagramId };
+                    return { diagrams, loadError, formatTime, thumb, count, open, createDiagram, createSample, deleteDiagram, startTutorial, tutDiagramId: fbTutDiagramId, renameDiagram, displayName };
                 }
             };
 
@@ -2610,6 +2673,14 @@
                     let pan = null, panMoved = false, justDragged = false;
                     const svgRef = ref(null);
                     const saveError = ref(false);
+                    const diagName = ref('');                            // 図の名前(未入力なら「結果」の文字を表示)
+                    const diagLabel = computed(() => diagName.value || (current.value && current.value.root.text) || '(無題)');
+                    const renameCurrent = async () => {
+                        if (!current.value) return;
+                        const name = await askName('名前を変更', '保存', diagName.value);
+                        if (name === null || !current.value) return;
+                        try { await FBData.rename(current.value.id, name); } catch (e) { console.error(e); alert('名前を変更できませんでした。'); }
+                    };
                     let editOrig = '';
                     const fontTick = ref(0);                              // Webフォント読込後に文字幅を測り直す
                     const layout = computed(() => { fontTick.value; return current.value ? layoutFishbone(current.value.root, editingId.value) : null; });
@@ -2715,7 +2786,9 @@
                         closeSubs();
                         loaded = false; gone = false;
                         current.value = null; editingId.value = ''; hover.value = null; drag.value = null;
+                        diagName.value = '';
                         unsubs.push(onSnapshot(doc(diagramsCol(), id), snap => {
+                            if (snap.exists()) diagName.value = snap.data().name || '';
                             if (!snap.exists() && loaded && !gone) { gone = true; alert('この図は他の人によって削除されました。'); goList(); }
                         }, e => console.error(e)));
                         unsubs.push(onSnapshot(bonesCol(id), snap => {
@@ -2953,6 +3026,7 @@
                         commit();                                          // 移動した骨だけを書く(子孫は親が変わらないので対象外)
                     };
                     const onKeyDown = (e) => {
+                        if (fbDialog.open) return;                           // 名前の入力中は、入力欄の操作を優先する
                         if (!current.value || fbTut.active) return;          // チュートリアル中はショートカットも無効
                         const mod = e.ctrlKey || e.metaKey, key = (e.key || '').toLowerCase();
                         if (mod && !editingId.value && (key === 'z' || key === 'y')) {       // 入力中は入力欄の標準の取り消しに任せる
@@ -3040,7 +3114,7 @@
                                 <marker id="pa-lg" viewBox="0 0 10 10" refX="10" refY="5" markerUnits="userSpaceOnUse" markerWidth="26" markerHeight="26" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#222"/></marker>
                             </defs>${parts.join('')}</svg>`;
                         const now = new Date().toLocaleString('ja-JP', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
-                        document.getElementById('fb-print').innerHTML = `<div class="fb-print-title">${escXml(current.value.root.text || '特性要因図')}<small>${now} 印刷</small></div>${svg}`;
+                        document.getElementById('fb-print').innerHTML = `<div class="fb-print-title">${escXml(diagLabel.value || '特性要因図')}<small>${now} 印刷</small></div>${svg}`;
                         // 印刷中だけ、A4横・余白10mmにし、この画面以外を隠す(他の画面の印刷には影響させない)
                         const pageStyle = document.createElement('style');
                         pageStyle.textContent = '@page { size: A4 landscape; margin: 10mm; }';
@@ -3069,13 +3143,13 @@
                         return { background: '#fff', color: l.color, border: '2px solid ' + l.color, borderRadius: '3px' };
                     };
 
-                    return { stageRef, stageH, viewBox, hitW, onWheel, onSvgDown, onContextMenu, onSvgMove, onSvgClick, autoArrange, fitView, printDiagram,
+                    return { diagLabel, renameCurrent, stageRef, stageH, viewBox, hitW, onWheel, onSvgDown, onContextMenu, onSvgMove, onSvgClick, autoArrange, fitView, printDiagram,
                         drag, onLabelDown, onBoneDown, editingId, hover, svgRef, layout, ghost, canUndo, canRedo, undo, redo, saveError,
                         onHover, addFromGhost, startEdit, commitEdit, cancelEdit, removeNode, labelStyle };
                 }
             };
 
-            return { FishboneList, FishboneEditor, FishboneTutorial };
+            return { FishboneNameDialog, FishboneList, FishboneEditor, FishboneTutorial };
         })();
 
         // --- Router ---
@@ -3753,6 +3827,8 @@
         });
 
         app.component('fishbone-tutorial', Fishbone.FishboneTutorial);
+
+        app.component('fishbone-name-dialog', Fishbone.FishboneNameDialog);
 
         app.component('tom-select', {
             inheritAttrs: false,
