@@ -350,10 +350,60 @@
             margin-bottom: .5rem;
             white-space: pre-line;
         }
+        .fb-tutorial-blocker { position: fixed; z-index: 2101; }          /* 説明だけのステップでは、ハイライト部分も操作できないようにする */
+        .fb-del-forced .fb-card-del { opacity: 1; }                       /* チュートリアルで削除を案内するカードは、ゴミ箱を常に表示 */
         .tutorial-step-badge {
             font-size: .75rem;
             color: #6c757d;
             margin-bottom: .35rem;
+        }
+        /* ===== 特性要因図 ===== */
+        body.fb-noscroll { overflow: hidden; }
+        .fb-card { position: relative; cursor: pointer; overflow: hidden; transition: transform .12s, box-shadow .12s; }
+        .fb-card:hover, .fb-card:focus-visible { transform: translateY(-3px); box-shadow: 0 10px 22px rgba(0, 0, 0, .12); outline: none; }
+        .fb-new-card { border: 2px dashed #9ec5fe; background: #f5f9ff; box-shadow: none; min-height: 240px; }
+        .fb-thumb { height: 170px; background: #fff; border-bottom: 1px solid #eef0f3; padding: 8px;
+            background-image: linear-gradient(#f1f3f5 1px, transparent 1px), linear-gradient(90deg, #f1f3f5 1px, transparent 1px); background-size: 14px 14px; }
+        .fb-thumb svg { width: 100%; height: 100%; display: block; }
+        .fb-card-del { position: absolute; top: 8px; right: 8px; opacity: 0; transition: opacity .12s; }
+        .fb-card:hover .fb-card-del, .fb-card:focus-within .fb-card-del { opacity: 1; }
+        .fb-stage { position: relative; width: 100%; overflow: hidden; background-color: #fff;
+            background-image: linear-gradient(#eef0f3 1px, transparent 1px), linear-gradient(90deg, #eef0f3 1px, transparent 1px);
+            background-size: 16px 16px; }
+        .fishbone-svg { user-select: none; display: block; width: 100%; height: 100%; cursor: grab; }
+        body.fb-panning, body.fb-panning * { cursor: grabbing !important; }
+        .fb-float { position: absolute; top: 16px; right: 16px; z-index: 5; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+        .fb-float-row { display: flex; align-items: center; gap: 10px; }
+        .fb-history .btn { padding: .5rem .8rem; }
+        .fb-arrange { font-weight: 700; padding: .55rem 1.3rem; border-radius: 999px; font-size: 1rem;
+            box-shadow: 0 6px 16px rgba(13, 110, 253, .38); transition: transform .12s, box-shadow .12s; }
+        .fb-arrange:hover { transform: translateY(-1px); box-shadow: 0 8px 20px rgba(13, 110, 253, .5); }
+        .fb-arrange:active { transform: translateY(1px); }
+        .fb-side-btn { font-weight: 500; padding: .45rem 1rem; border-radius: 999px; }
+        .fb-hit { stroke: transparent; stroke-width: 18; pointer-events: stroke; cursor: copy; }
+        .fb-ghost line { stroke: #0d6efd; stroke-width: 2.5; stroke-dasharray: 6 4; opacity: .55; }
+        .fb-ghost rect { fill: #e7f0ff; stroke: #0d6efd; stroke-dasharray: 5 3; opacity: .7; }
+        .fb-ghost text { fill: #0d6efd; font-size: 12px; opacity: .85; }
+        .fb-label { position: relative; height: 100%; display: flex; align-items: center; justify-content: center;
+            font-size: 13px; white-space: nowrap; box-sizing: border-box; cursor: text; user-select: none; }
+        .fb-label:hover { outline: 2px dashed #0d6efd55; outline-offset: 1px; }
+        .fb-movable { cursor: grab; }
+        body.fb-dragging, body.fb-dragging * { cursor: grabbing !important; }
+        .fb-empty { color: #aaa; font-style: italic; }
+        .fb-input { width: 100%; height: 100%; border: 2px solid #0d6efd; border-radius: 3px; font: inherit;
+            text-align: center; padding: 0 4px; outline: none; box-sizing: border-box; background: #fff; color: #000; }
+        .fb-del { position: absolute; left: 100%; top: 50%; transform: translateY(-50%); margin-left: 4px;
+            border: 1px solid #dc3545; color: #dc3545; background: #fff; border-radius: 4px; width: 26px; height: 26px; line-height: 1; padding: 0; }
+        .fb-del:hover { background: #dc3545; color: #fff; }
+        /* 印刷: 図全体を1ページに収める(@page は印刷するときだけ付け足す)。特性要因図の印刷中以外は何も変えない */
+        #fb-print { display: none; }
+        @media print {
+            body.fb-printing { height: auto !important; overflow: visible !important; background: #fff !important; }
+            body.fb-printing #app { display: none !important; }
+            body.fb-printing #fb-print { display: flex !important; flex-direction: column; height: 100vh; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            #fb-print .fb-print-title { flex: 0 0 auto; font-weight: 700; font-size: 16pt; padding-bottom: 4mm; }
+            #fb-print .fb-print-title small { font-weight: 400; font-size: 9pt; color: #666; margin-left: 8px; }
+            #fb-print svg { flex: 1 1 auto; min-height: 0; width: 100%; display: block; }
         }
     </style>
 </head>
@@ -372,6 +422,9 @@
                             <router-link to="/" class="nav-link" active-class="active" exact-active-class="active" @click="hideOffcanvas"><i class="bi bi-list-task me-2"></i>実績一覧</router-link>
                         </li>
                         <li class="nav-item">
+                            <router-link to="/fishbone" class="nav-link" active-class="active" @click="hideOffcanvas"><i class="bi bi-diagram-3 me-2"></i>特性要因図</router-link>
+                        </li>
+                        <li class="nav-item">
                             <router-link to="/settings" class="nav-link" active-class="active" @click="hideOffcanvas"><i class="bi bi-gear me-2"></i>設定</router-link>
                         </li>
                         <li class="nav-item">
@@ -383,10 +436,13 @@
 
             <!-- Header -->
             <nav class="navbar navbar-light bg-white shadow-sm sticky-top">
-                <div class="container-fluid">
+                <div class="container-fluid flex-nowrap">
                     <button class="btn btn-light" type="button" data-bs-toggle="offcanvas" data-bs-target="#offcanvasNav" aria-controls="offcanvasNav">
                         <i class="bi bi-list"></i>
                     </button>
+                    <router-link v-if="$route.path.startsWith('/fishbone/')" id="fbBackBtn" to="/fishbone" class="btn btn-outline-secondary btn-sm ms-2 text-nowrap">
+                        <i class="bi bi-arrow-left me-1"></i>一覧に戻る
+                    </router-link>
                     <a class="navbar-brand mx-auto" href="#">
                         業績アップ取り組みダッシュボード
                     </a>
@@ -397,7 +453,7 @@
             </nav>
 
             <!-- Main Content -->
-            <main class="container-fluid p-4">
+            <main :class="$route.path.startsWith('/fishbone/') ? 'p-0' : 'container-fluid p-4'">
                 <router-view v-slot="{ Component }">
                     <transition name="fade" mode="out-in">
                         <component :is="Component" />
@@ -452,7 +508,12 @@
                 </div>
             </div>
         </template>
+
+        <!-- 特性要因図の初回チュートリアル(上のチュートリアルとは別) -->
+        <fishbone-tutorial></fishbone-tutorial>
     </div>
+
+    <div id="fb-print"></div>
 
     <!-- Vue.js, Vue Router, Bootstrap JS from CDN -->
     <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
@@ -965,6 +1026,137 @@
         </div>
     </script>
 
+    <script type="text/x-template" id="fishbone-tutorial-template">
+        <div v-if="tut.active">
+            <div class="tutorial-mask" :style="tut.maskStyle.top"></div>
+            <div class="tutorial-mask" :style="tut.maskStyle.bottom"></div>
+            <div class="tutorial-mask" :style="tut.maskStyle.left"></div>
+            <div class="tutorial-mask" :style="tut.maskStyle.right"></div>
+            <div class="tutorial-highlight" v-if="tut.hasTarget" :style="tut.highlightStyle"></div>
+            <div class="fb-tutorial-blocker" v-if="tut.hasTarget && step.action !== 'click'" :style="tut.highlightStyle"></div>
+            <div class="tutorial-popover" ref="popoverRef" :style="tut.popoverStyle">
+                <div class="tutorial-step-badge">特性要因図の使い方　{{ tut.stepIndex + 1 }} / {{ total }}</div>
+                <h6>{{ step.title }}</h6>
+                <p>{{ step.description }}</p>
+                <div v-if="step.action === 'click'" class="small text-primary fw-bold mb-2">
+                    <i class="bi bi-hand-index-thumb me-1"></i>ハイライトされた箇所をクリックして進みます
+                </div>
+                <div class="d-flex justify-content-between align-items-center mt-2">
+                    <button type="button" class="btn btn-sm btn-link text-muted p-0" @click="skip">スキップ</button>
+                    <button v-if="step.action !== 'click'" type="button" class="btn btn-sm btn-primary" @click="next">
+                        {{ isLast ? '閉じる' : '次へ' }}
+                    </button>
+                </div>
+            </div>
+        </div>
+    </script>
+
+    <script type="text/x-template" id="fishbone-list-template">
+        <div>
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                <h5 class="mb-0 me-auto"><i class="bi bi-diagram-3 me-2"></i>特性要因図</h5>
+                <button id="fbHelpBtn" class="btn btn-outline-secondary btn-sm" @click="startTutorial"><i class="bi bi-question-circle me-1"></i>使い方</button>
+                <button id="fbSampleBtn" class="btn btn-outline-secondary btn-sm" @click="createSample"><i class="bi bi-stars me-1"></i>サンプルから作成</button>
+            </div>
+            <div v-if="loadError" class="alert alert-danger">{{ loadError }}</div>
+            <div class="row g-3 row-cols-1 row-cols-sm-2 row-cols-lg-3 row-cols-xxl-4">
+                <!-- 新規作成カード -->
+                <div class="col">
+                    <div id="fbNewCard" class="card h-100 fb-card fb-new-card" role="button" tabindex="0" @click="createDiagram" @keydown.enter="createDiagram">
+                        <div class="card-body d-flex flex-column align-items-center justify-content-center text-primary">
+                            <i class="bi bi-plus-circle display-5"></i>
+                            <div class="fw-bold mt-2">新規作成</div>
+                        </div>
+                    </div>
+                </div>
+                <!-- 図のカード(サムネイル付き) -->
+                <div v-for="d in diagrams" :key="d.id" class="col">
+                    <div :id="d.id === tutDiagramId ? 'fbTutorialCard' : null" :class="{ 'fb-del-forced': d.id === tutDiagramId }" class="card h-100 fb-card fb-deck-card" role="button" tabindex="0" @click="open(d.id)" @keydown.enter="open(d.id)">
+                        <div class="fb-thumb">
+                            <svg v-if="thumb(d)" :viewBox="thumb(d).vb" preserveAspectRatio="xMidYMid meet">
+                                <line :x1="thumb(d).spine.x1" y1="0" :x2="thumb(d).spine.x2" y2="0" stroke="#222" stroke-width="2.5" vector-effect="non-scaling-stroke"></line>
+                                <line v-for="(b, i) in thumb(d).bones" :key="'b' + i" :x1="b.x1" :y1="b.y1" :x2="b.x2" :y2="b.y2" stroke="#222"
+                                      :stroke-width="b.thick ? 1.4 : 0.8" vector-effect="non-scaling-stroke"></line>
+                                <rect v-for="(l, i) in thumb(d).labels" :key="'l' + i" :x="l.x" :y="l.y" :width="l.w" :height="l.h" :fill="l.fill" :stroke="l.stroke"
+                                      stroke-width="0.8" vector-effect="non-scaling-stroke"></rect>
+                            </svg>
+                        </div>
+                        <div class="card-body">
+                            <div class="fw-bold text-truncate">{{ d.title || '(無題)' }}</div>
+                            <div class="small text-muted">骨 {{ count(d) }}本　{{ formatTime(d.updatedAt) }}</div>
+                        </div>
+                        <button class="btn btn-sm btn-light border fb-card-del" title="削除" @click.stop="deleteDiagram(d)"><i class="bi bi-trash text-danger"></i></button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </script>
+
+    <script type="text/x-template" id="fishbone-editor-template">
+        <div id="fbStage" class="fb-stage" ref="stageRef" :style="{ height: stageH + 'px' }">
+            <div class="fb-float">
+                <div class="fb-float-row">
+                    <div id="fbHistory" class="btn-group shadow-sm fb-history" role="group">
+                        <button class="btn btn-light border" :disabled="!canUndo" @click="undo" title="元に戻す (Ctrl+Z)"><i class="bi bi-arrow-counterclockwise"></i></button>
+                        <button class="btn btn-light border" :disabled="!canRedo" @click="redo" title="やり直し (Ctrl+Y / Ctrl+Shift+Z)"><i class="bi bi-arrow-clockwise"></i></button>
+                    </div>
+                    <button id="fbArrange" class="btn btn-primary fb-arrange" @click="autoArrange"><i class="bi bi-distribute-vertical me-2"></i>整列</button>
+                </div>
+                <button id="fbFit" class="btn btn-light border shadow-sm fb-side-btn" @click="fitView" title="全体が映る位置と縮尺に戻す"><i class="bi bi-arrows-fullscreen me-2"></i>全体表示</button>
+                <button id="fbPrint" class="btn btn-light border shadow-sm fb-side-btn" @click="printDiagram" title="全体を1ページで印刷"><i class="bi bi-printer me-2"></i>印刷</button>
+                <div v-if="saveError" class="badge text-bg-danger fw-normal">保存できませんでした。通信を確認してください</div>
+            </div>
+            <svg v-if="layout" ref="svgRef" class="fishbone-svg" :viewBox="viewBox"
+                 @wheel.prevent="onWheel" @contextmenu.prevent="onContextMenu" @mousedown="onSvgDown" @mouseleave="hover = null" @mousemove="onSvgMove" @click="onSvgClick">
+                <defs>
+                    <marker id="fb-arrow" viewBox="0 0 10 10" refX="10" refY="5" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto">
+                        <path d="M0 0 L10 5 L0 10 z" fill="#222"></path>
+                    </marker>
+                    <marker id="fb-arrow-lg" viewBox="0 0 10 10" refX="10" refY="5" markerUnits="userSpaceOnUse" markerWidth="26" markerHeight="26" orient="auto">
+                        <path d="M0 0 L10 5 L0 10 z" fill="#222"></path>
+                    </marker>
+                </defs>
+
+                <line :x1="layout.spine.x1" y1="0" :x2="layout.spine.x2" y2="0" stroke="#222" stroke-width="7" marker-end="url(#fb-arrow-lg)"></line>
+                <line v-for="b in layout.bones" :key="'b' + b.id" :x1="b.x1" :y1="b.y1" :x2="b.x2" :y2="b.y2"
+                      stroke="#222" :stroke-width="b.depth === 1 ? 3.5 : 2" marker-end="url(#fb-arrow)"></line>
+
+                <g v-if="ghost" class="fb-ghost" pointer-events="none">
+                    <line v-for="(l, i) in ghost.lines" :key="i" :x1="l.x1" :y1="l.y1" :x2="l.x2" :y2="l.y2"></line>
+                    <rect :x="ghost.rect.x" :y="ghost.rect.y" :width="ghost.rect.w" :height="ghost.rect.h" rx="3"></rect>
+                    <text :x="ghost.rect.x + ghost.rect.w / 2" :y="ghost.rect.y + ghost.rect.h / 2" text-anchor="middle" dominant-baseline="central">＋ 追加</text>
+                </g>
+
+                <line :x1="layout.spine.x1" y1="0" :x2="layout.spine.x2" y2="0" class="fb-hit" :style="{ strokeWidth: hitW }" @mousedown="onBoneDown" @mousemove="onHover($event, 'spine')"></line>
+                <line v-for="b in layout.bones" :key="'h' + b.id" :x1="b.x1" :y1="b.y1" :x2="b.x2" :y2="b.y2" class="fb-hit" :style="{ strokeWidth: hitW }"
+                      @mousedown="onBoneDown" @mousemove="onHover($event, b.id)"></line>
+
+                <foreignObject v-for="l in layout.labels" :key="'l' + l.id" :x="l.x" :y="l.y" :width="l.w" :height="l.h" style="overflow: visible;">
+                    <div class="fb-label" :id="l.depth === 0 ? 'fbHeadLabel' : null" :class="{ 'fb-movable': l.depth > 0 }" :style="labelStyle(l)"
+                         @mousedown="onLabelDown($event, l)" @click="startEdit(l.node)">
+                        <template v-if="editingId === l.id">
+                            <input v-fb-focus class="fb-input" v-model="l.node.text" maxlength="60"
+                                   @keydown.enter.prevent="$event.target.blur()"
+                                   @keydown.esc.prevent="cancelEdit"
+                                   @blur="commitEdit">
+                            <button v-if="l.depth > 0" type="button" class="fb-del" title="この骨を削除" @mousedown.prevent="removeNode(l.node)">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </template>
+                        <span v-else :class="{ 'fb-empty': !l.node.text }">{{ l.node.text || '未入力' }}</span>
+                    </div>
+                </foreignObject>
+
+                <!-- ドラッグ中に掴んでいる枠 -->
+                <g v-if="drag && drag.active && drag.node" pointer-events="none" opacity=".85">
+                    <rect :x="drag.x - drag.w / 2" :y="drag.y - drag.h / 2" :width="drag.w" :height="drag.h" rx="3"
+                          fill="#fff" stroke="#0d6efd" stroke-width="2"></rect>
+                    <text :x="drag.x" :y="drag.y" text-anchor="middle" dominant-baseline="central" font-size="13" fill="#000">{{ drag.node.text || '未入力' }}</text>
+                </g>
+            </svg>
+        </div>
+    </script>
+
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
         import {
@@ -973,7 +1165,7 @@
         } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
         import {
             getFirestore, collection, doc, getDocs, getDoc, setDoc, addDoc, updateDoc, deleteDoc,
-            query, where, writeBatch, serverTimestamp, connectFirestoreEmulator, runTransaction
+            query, where, writeBatch, serverTimestamp, connectFirestoreEmulator, runTransaction, onSnapshot
         } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
 
         const firebaseConfig = {
@@ -1874,11 +2066,1025 @@
             }
         };
 
+        // =====================================================================
+        // 特性要因図
+        //   fishbones/{図ID}              図(title, updatedAt)
+        //   fishbones/{図ID}/bones/{骨ID}  骨1本ごとのデータ(複数人で同時に編集できる粒度)
+        // 衝突を避けるため、関連するものはすべてこの即時関数の中に閉じ込めている。
+        // =====================================================================
+        const Fishbone = (() => {
+            /* ============ レイアウト計算 ============
+               深さ0=結果(頭) / 奇数=斜めの骨(枠つきラベル) / 偶数=横の骨(線の上に文字)
+               背骨の上下に大骨を並べ、子は親の骨の両側(左右・上下)に出せる。 */
+            const PALETTE = ['#0d6efd', '#dc3545', '#198754', '#fd7e14', '#6f42c1', '#d63384', '#0dcaf0', '#6c757d'];
+            const FB = { SLANT: 0.35, BOX_H: 28, ROW_LBL_H: 24, ROW_MIN: 32, DIAG_MIN: 72, PAD0: 18, HEAD_H: 56, GHOST_H: 64, ATTACH_GAP: 30, SPINE_GAP: 40 };
+            const HISTORY_MAX = 30;
+
+            let fbCtx = null, fbFamily = null;
+            const fbText = (text, size, bold) => {
+                if (!fbCtx) { fbCtx = document.createElement('canvas').getContext('2d'); fbFamily = getComputedStyle(document.body).fontFamily; }
+                fbCtx.font = `${bold ? 'bold ' : ''}${size}px ${fbFamily}`;
+                return fbCtx.measureText(text).width;
+            };
+            const labelW = (node, depth, editing) => {
+                const w = fbText(node.text || '未入力', depth === 0 ? 18 : 13, depth <= 1) + (depth === 0 ? 32 : 18);
+                return Math.ceil(Math.max(w, editing ? 130 : (depth === 0 ? 100 : 48)));
+            };
+
+            // 反対側の骨の付け根(list)から gap 以上離れるまで、位置 val を先へずらす。
+            // 同じ点に両側から矢印が付いて向かい合うのを防ぎ、両側の骨が互い違いに付くようにする。
+            const separate = (val, list, gap) => {
+                let v = val, moved = true;
+                while (moved) {
+                    moved = false;
+                    for (const o of list) if (Math.abs(v - o) < gap) { v = o + gap; moved = true; }
+                }
+                return v;
+            };
+            function measureDiag(node, depth, editingId) {
+                const rows = node.children.map(c => measureRow(c, depth + 1, editingId));
+                // 横の骨は「左向き/右向き(node.flip)」ごとに別々に、骨の根元から順に積む。
+                // 希望位置(node.pos)があれば尊重し、前の骨と重なるときだけ外へ押し出す。
+                const curH = { false: FB.PAD0, true: FB.PAD0 }, att = { false: [], true: [] };
+                rows.forEach(r => {
+                    const f = !!r.node.flip;
+                    r.d = separate(Math.max(r.node.pos ?? 0, curH[f] + r.inH), att[!f], FB.ATTACH_GAP);
+                    curH[f] = r.d + r.outH;
+                    att[f].push(r.d);
+                });
+                const endH = Math.max(FB.PAD0, curH.false, curH.true);
+                const H = Math.max(node.len ?? FB.DIAG_MIN, endH + 8);   // node.len = 手動で決めた骨の長さ(中身が入りきらない分は自動で伸びる)
+                const dx = Math.round(H * FB.SLANT);
+                const lw = labelW(node, depth, node.id === editingId);
+                let W = dx + lw / 2, RW = Math.max(0, lw / 2 - dx);       // W: 根元から左への広がり / RW: 右への広がり
+                rows.forEach(r => {
+                    const shift = dx * r.d / H;                            // この行が付く点は、根元より左へこれだけずれる
+                    if (r.node.flip) RW = Math.max(RW, r.L - shift); else W = Math.max(W, shift + r.L);
+                });
+                // 親の横の骨の上に外向きに付くとき、親の斜めの骨(上へ行くほど左へSLANTの傾き)にかからないための最小オフセット
+                let clearP = lw / 2 - dx + FB.SLANT * (H + FB.BOX_H) + 8;
+                rows.filter(r => r.node.flip).forEach(r => {
+                    clearP = Math.max(clearP, r.L - dx * r.d / H + FB.SLANT * (r.d + FB.ROW_LBL_H) + 8);
+                });
+                return { node, depth, rows, H, dx, lw, W: Math.ceil(W), RW: Math.ceil(RW), rightPad: Math.ceil(RW), clearP, totalH: H + FB.BOX_H };
+            }
+            function measureRow(node, depth, editingId) {
+                const right = !!node.flip;                                 // flip=右向きの横の骨
+                const kids = node.children.map(c => measureDiag(c, depth + 1, editingId));
+                // 子の斜めの骨は、線の外側(flip=false)と内側(flip=true)に出せる。それぞれ独立に並べる。
+                let extent = 0;
+                const cur = { false: 0, true: 0 }, att = { false: [], true: [] };
+                kids.forEach(k => {
+                    const inward = !!k.node.flip;
+                    let minP;
+                    if (!right) minP = inward ? cur[inward] + k.RW + 10 : Math.max(cur[inward] + k.RW + 10, k.clearP);
+                    else minP = Math.max(cur[inward] + k.W + 10, inward ? k.W + FB.SLANT * (k.H + FB.BOX_H) + 10 : k.W + 10);
+                    k.p = separate(Math.max(k.node.pos ?? 0, minP, FB.ATTACH_GAP), att[!inward], FB.ATTACH_GAP);   // 外側と内側の付け根、親の矢印の先端からも離す
+                    cur[inward] = right ? k.p + k.RW : k.p + k.W;
+                    att[inward].push(k.p);
+                    extent = Math.max(extent, cur[inward]);
+                });
+                const lw = labelW(node, depth, node.id === editingId);
+                const outH = Math.max(FB.ROW_MIN, FB.ROW_LBL_H + 6, ...kids.filter(k => !k.node.flip).map(k => k.totalH + 14));
+                const inH = Math.max(0, ...kids.filter(k => k.node.flip).map(k => k.totalH + 14));
+                return { node, depth, right, kids, lw, L: Math.max(extent + 10 + lw, node.len ?? 0), outH, inH };
+            }
+            function placeDiag(m, bx, by, sgn, ctx, pos) {
+                const tipX = bx - m.dx, tipY = by + sgn * m.H;
+                ctx.bones.push({ id: m.node.id, kind: 'diag', depth: m.depth, sgn, x1: tipX, y1: tipY, x2: bx, y2: by,
+                    H: m.H, dx: m.dx, pos, len: m.H, childPos: m.rows.map(r => ({ d: r.d, flip: !!r.node.flip })) });
+                ctx.labels.push({ id: m.node.id, node: m.node, depth: m.depth, color: ctx.color,
+                    x: tipX - m.lw / 2, y: sgn < 0 ? tipY - FB.BOX_H : tipY, w: m.lw, h: FB.BOX_H });
+                m.rows.forEach(r => placeRow(r, bx - m.dx * r.d / m.H, by + sgn * r.d, sgn, ctx, r.d));
+            }
+            function placeRow(r, ax, ay, sgn, ctx, pos) {
+                const dir = r.right ? 1 : -1;
+                ctx.bones.push({ id: r.node.id, kind: 'row', depth: r.depth, sgn, dir, x1: ax + dir * r.L, y1: ay, x2: ax, y2: ay,
+                    L: r.L, pos, len: r.L, childPos: r.kids.map(k => ({ p: k.p, flip: !!k.node.flip })) });
+                ctx.labels.push({ id: r.node.id, node: r.node, depth: r.depth, color: ctx.color,
+                    x: r.right ? ax + r.L - r.lw : ax - r.L, y: sgn < 0 ? ay - FB.ROW_LBL_H : ay, w: r.lw, h: FB.ROW_LBL_H, row: true, sgn, dir });
+                r.kids.forEach(k => placeDiag(k, ax + dir * k.p, ay, k.node.flip ? -sgn : sgn, ctx, k.p));
+            }
+            function layoutFishbone(root, editingId) {
+                const ctx = { bones: [], labels: [], color: '#333' };
+                const cur = { '-1': 24, '1': 24 };
+                const spineKids = { '-1': [], '1': [] };
+                const spineAtt = { '-1': [], '1': [] };
+                root.children.forEach((c, i) => {
+                    const side = c.side === 1 ? 1 : -1;
+                    const m = measureDiag(c, 1, editingId);
+                    const off = separate(Math.max(c.pos ?? 0, cur[side] + m.rightPad), spineAtt[-side], FB.SPINE_GAP);   // 上下の大骨が背骨の同じ点に向かい合わない
+                    spineAtt[side].push(off);
+                    const bx = -off;
+                    ctx.color = PALETTE[i % PALETTE.length];
+                    placeDiag(m, bx, 0, side, ctx, off);
+                    spineKids[side].push(bx);
+                    cur[side] = off + m.W + 14;
+                });
+                const len = Math.max(cur[-1], cur[1], 320) + 30;
+                const headW = labelW(root, 0, root.id === editingId);
+                ctx.labels.push({ id: root.id, node: root, depth: 0, color: '#000', x: 0, y: -FB.HEAD_H / 2, w: headW, h: FB.HEAD_H });
+
+                let minX = -len - 10, maxX = headW + 30, minY = -FB.HEAD_H, maxY = FB.HEAD_H;
+                const grow = (x, y) => { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y); };
+                ctx.bones.forEach(b => { grow(b.x1, b.y1); grow(b.x2, b.y2); });
+                ctx.labels.forEach(l => { grow(l.x - 4, l.y - 6); grow(l.x + l.w + 40, l.y + l.h + 6); });
+                const M = 24;
+                return { bones: ctx.bones, labels: ctx.labels, spine: { x1: -len, x2: 0, kids: spineKids },
+                    vx: minX - M, vy: minY - M, vw: maxX - minX + M * 2, vh: maxY - minY + M * 2 };
+            }
+
+            /* ============ 重なり検出・解消 ============
+               枠(テキストボックス)が、他の枠・他の骨の線と重なっていないかを調べる。 */
+            const segHitsRect = (s, r) => {
+                const len = Math.hypot(s.x2 - s.x1, s.y2 - s.y1), n = Math.max(2, Math.ceil(len / 3));
+                for (let i = 0; i <= n; i++) {
+                    const x = s.x1 + (s.x2 - s.x1) * i / n, y = s.y1 + (s.y2 - s.y1) * i / n;
+                    if (x >= r.x1 && x <= r.x2 && y >= r.y1 && y <= r.y2) return true;
+                }
+                return false;
+            };
+            function findOverlaps(lay) {
+                const out = [];
+                const rects = lay.labels.map(l => ({ l, r: { x1: l.x - 3, y1: l.y - 3, x2: l.x + l.w + 3, y2: l.y + l.h + 3 } }));
+                for (let i = 0; i < rects.length; i++) {
+                    for (let j = i + 1; j < rects.length; j++) {
+                        const a = rects[i].r, b = rects[j].r;
+                        if (a.x1 < b.x2 && b.x1 < a.x2 && a.y1 < b.y2 && b.y1 < a.y2) out.push({ a: rects[i].l, b: rects[j].l });
+                    }
+                }
+                const segs = [...lay.bones, { id: 'spine', x1: lay.spine.x1, y1: 0, x2: lay.spine.x2, y2: 0 }];
+                rects.forEach(({ l, r }) => segs.forEach(sg => {
+                    if (sg.id === l.id) return;                          // 自分の骨に乗るのは当然
+                    if (l.depth === 0 && sg.id === 'spine') return;       // 頭は背骨の終点に接する
+                    if (segHitsRect(sg, r)) out.push({ a: l, seg: sg });
+                }));
+                return out;
+            }
+            // 重なりが無くなるまで、重なった枠の骨を「長く」「ずらす」を交互に繰り返す。解消できなかった件数を返す。
+            function resolveOverlaps(root) {
+                const tries = {};
+                for (let it = 0; it < 120; it++) {
+                    const lay = layoutFishbone(root, '');
+                    const ov = findOverlaps(lay);
+                    if (!ov.length) return 0;
+                    const f = ov[0];
+                    const label = f.b ? (f.a.depth >= f.b.depth ? f.a : f.b) : f.a;     // 深いほう(末端側)を動かす
+                    const bone = lay.bones.find(b => b.id === label.id);
+                    if (!bone) return ov.length;
+                    const t = tries[label.id] = (tries[label.id] || 0) + 1;
+                    if (t % 2 === 1) label.node.len = Math.round(bone.len + 28);          // 骨を長くして枠を外へ逃がす
+                    else label.node.pos = Math.round(bone.pos + 24);                      // 親の骨に沿って付く位置をずらす
+                }
+                return findOverlaps(layoutFishbone(root, '')).length;
+            }
+
+            /* ============ ツリー操作 ============ */
+            // 親の骨のどちら側の子か: 背骨の子は node.side(上/下)、それ以外は node.flip(左/右・外/内)
+            const sameGroup = (root, parent, g) => (c) => parent === root ? ((c.side === 1 ? 1 : -1) === g.side) : (!!c.flip === !!g.flip);
+            const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4);
+            const mk = (text, children = [], side) => { const n = { id: uid(), text, children }; if (side) n.side = side; return n; };
+            const findNode = (node, id) => {
+                if (node.id === id) return node;
+                for (const c of node.children) { const f = findNode(c, id); if (f) return f; }
+                return null;
+            };
+            const findParent = (node, id) => {
+                for (const c of node.children) {
+                    if (c.id === id) return node;
+                    const f = findParent(c, id); if (f) return f;
+                }
+                return null;
+            };
+            const sampleRoot = () => mk('人材育成', [
+                mk('全員経営', [
+                    mk('経営理念の理解・浸透', [mk('10の心得'), mk('社内ルール勉強会')]),
+                ], -1),
+                mk('相互研鑽', [
+                    mk('スキルアップ', [mk('可能思考研修の受講'), mk('職能研修の受講'), mk('資格取得')]),
+                    mk('OJT', [mk('多能工化'), mk('スキルマップ活用')]),
+                    mk('業務の標準化', [mk('作業手順のすり合わせ'), mk('マニュアルの作成')]),
+                ], -1),
+                mk('働きたい社会', [
+                    mk('チャレンジの推進', [mk('1人1チャレンジの推奨'), mk('チャレンジ事例の共有')]),
+                    mk('情報共有の強化', [mk('情報共有ルートの設定'), mk('過去事例の収集'), mk('Teamsの活用')]),
+                ], 1),
+                mk('離職防止', [
+                    mk('従業員不満足の解消', [mk('サポーターミーティング'), mk('1on1')]),
+                    mk('採用強化', [mk('求める人材のヒアリング'), mk('採用サイトの強化')]),
+                ], 1),
+            ]);
+
+            /* ============ 骨ごとのデータ ============
+               1本の骨 = 1ドキュメント。
+               { id, parentId(頭は null), text, order(兄弟内の並び。小数で間に挿入), side, flip, pos, len } */
+            const toRec = (n, parentId, idx) => {
+                if (n.order == null) n.order = idx;
+                const r = { id: n.id, parentId, text: n.text, order: n.order };
+                if (n.side != null) r.side = n.side;
+                if (n.flip) r.flip = true;
+                if (n.pos != null) r.pos = n.pos;
+                if (n.len != null) r.len = n.len;
+                return r;
+            };
+            function flatten(root) {
+                const m = {};
+                (function w(n, p, i) { m[n.id] = toRec(n, p, i); n.children.forEach((c, j) => w(c, n.id, j)); })(root, null, 0);
+                return m;
+            }
+            function buildTree(map) {
+                const kids = {};
+                let rootRec = null;
+                Object.values(map).forEach(r => { if (r.parentId == null) rootRec = r; else (kids[r.parentId] = kids[r.parentId] || []).push(r); });
+                const make = (r) => {
+                    const n = { id: r.id, text: r.text, order: r.order, children: [] };
+                    if (r.side != null) n.side = r.side;
+                    if (r.flip) n.flip = true;
+                    if (r.pos != null) n.pos = r.pos;
+                    if (r.len != null) n.len = r.len;
+                    n.children = (kids[r.id] || []).sort((a, b) => a.order - b.order).map(make);
+                    return n;
+                };
+                return rootRec ? make(rootRec) : null;
+            }
+            // 2つの状態の差を骨単位で取り出す。before/after = 変わった骨だけ(無い=null)
+            function diffFlat(a, b) {
+                const before = {}, after = {};
+                let n = 0;
+                new Set([...Object.keys(a), ...Object.keys(b)]).forEach(id => {
+                    const ja = a[id] ? JSON.stringify(a[id]) : null, jb = b[id] ? JSON.stringify(b[id]) : null;
+                    if (ja !== jb) { before[id] = a[id] || null; after[id] = b[id] || null; n++; }
+                });
+                return { before, after, n };
+            }
+            // 兄弟の並びの中に node を置いた後、前後の order の間に入るよう order を決める
+            const setOrder = (parent, node) => {
+                const arr = parent.children, i = arr.indexOf(node);
+                const prev = i > 0 ? arr[i - 1].order : null, next = i < arr.length - 1 ? arr[i + 1].order : null;
+                node.order = prev == null && next == null ? 0 : prev == null ? next - 1 : next == null ? prev + 1 : (prev + next) / 2;
+            };
+            const recsOf = (snap) => { const m = {}; snap.forEach(d => { m[d.id] = d.data(); }); return m; };
+
+            /* ============ Firestore ============ */
+            const diagramsCol = () => collection(db, 'fishbones');
+            const bonesCol = (id) => collection(db, 'fishbones', id, 'bones');
+            const BATCH = 400;                                   // 1回のバッチの上限(500)に余裕を持たせる
+            const FBData = {
+                // 図の一覧(リアルタイム)
+                subscribeList(cb, onError) {
+                    return onSnapshot(diagramsCol(), snap => {
+                        cb(snap.docs.map(d => {
+                            const v = d.data();
+                            return { id: d.id, title: v.title || '', updatedAt: v.updatedAt && v.updatedAt.toMillis ? v.updatedAt.toMillis() : Date.now() };
+                        }).sort((a, b) => b.updatedAt - a.updatedAt));
+                    }, onError);
+                },
+                async getBones(id) { return recsOf(await getDocs(bonesCol(id))); },
+                async create(root) {
+                    const ref = doc(diagramsCol()), recs = flatten(root);
+                    const batch = writeBatch(db);
+                    batch.set(ref, { title: root.text, updatedAt: serverTimestamp() });
+                    Object.values(recs).forEach(r => batch.set(doc(bonesCol(ref.id), r.id), r));
+                    await batch.commit();
+                    return ref.id;
+                },
+                async remove(id) {
+                    const snap = await getDocs(bonesCol(id));
+                    for (let i = 0; i < snap.docs.length; i += BATCH) {
+                        const batch = writeBatch(db);
+                        snap.docs.slice(i, i + BATCH).forEach(d => batch.delete(d.ref));
+                        await batch.commit();
+                    }
+                    await deleteDoc(doc(diagramsCol(), id));
+                },
+                // 変わった骨だけを書く。ops = [{ id, rec }]  rec=null は削除
+                async apply(diagId, ops, title) {
+                    for (let i = 0; i < ops.length; i += BATCH) {
+                        const batch = writeBatch(db);
+                        ops.slice(i, i + BATCH).forEach(o => {
+                            const ref = doc(bonesCol(diagId), o.id);
+                            if (o.rec) batch.set(ref, o.rec); else batch.delete(ref);
+                        });
+                        if (i === 0) batch.set(doc(diagramsCol(), diagId), { title, updatedAt: serverTimestamp() }, { merge: true });
+                        await batch.commit();
+                    }
+                },
+            };
+            let pendingEditRoot = false;                           // 新規作成直後は、結果の文字をすぐ入力できるようにする
+
+            /* ============ 特性要因図の初回チュートリアル ============
+               アプリ全体の初回チュートリアルとは別物。「特性要因図」を初めて開いたときに始まり、
+               一覧画面→(「新規作成」をクリック)→図の編集画面 の順に案内する。
+               見た目(暗幕・吹き出し)と位置計算の関数だけは、既存のチュートリアルと共用する。 */
+            const FB_TUTORIAL_SEEN_KEY = 'gyoseki-up:fishboneTutorialSeen';
+            const FB_TUTORIAL_STEPS = [
+                { title: '特性要因図へようこそ', description: '結果(魚の頭)に対する原因を、魚の骨の形で整理する図です。複数人で同時に編集でき、変更はすぐに全員の画面へ反映されます。\n基本の使い方をご案内します。', placement: 'center' },
+                { selector: '#fbSampleBtn', title: 'サンプルから作成', description: '見本の図を作れます。まず雰囲気を見たいときに使ってください。', placement: 'bottom' },
+                { selector: '#fbNewCard', title: '図を作ってみましょう', description: 'ハイライトされた「新規作成」をクリックして、練習用の空の図を作ります。\n(この図は、チュートリアルの最後に削除します)', placement: 'bottom', action: 'click', wait: 12000 },
+                { selector: '#fbHeadLabel', title: '結果(魚の頭)を入力', description: '魚の頭には、解決したい問題や目標(結果)を書きます。クリックすると文字を入力でき、Enterで確定します。\n※チュートリアル中は、図に触れないようになっています。説明をご覧ください。', placement: 'bottom', wait: 12000 },
+                { selector: '#fbStage', title: '骨を足す', description: '背骨や骨にカーソルを合わせると、追加される骨が薄く(ゴースト)表示されます。\n好きな位置へ動かして左クリックすると、骨と入力ボックスが作られます。右クリックでゴーストを消せ、骨に再び合わせると作成に戻ります。', placement: 'corner' },
+                { selector: '#fbStage', title: '編集と移動', description: '枠をクリックすると文字を編集でき、枠のゴミ箱ボタンで骨を削除できます。\n枠を掴んで引っ張ると、縦横自由に位置を変えたり、別の骨の子へ移したりできます。', placement: 'corner' },
+                { selector: '#fbStage', title: '表示を動かす', description: 'マウスホイールで拡大・縮小、空白部分をドラッグで移動できます。', placement: 'corner' },
+                { selector: '#fbArrange', title: '整列', description: '骨の位置を自動で整えます。子の骨を両側に互い違いに配置し、枠や矢印が重ならないようにします。\n他の人が手動で決めた配置もやり直されるので、押す前に声をかけると安心です。', placement: 'bottom' },
+                { selector: '#fbHistory', title: '元に戻す・やり直し', description: '30世代まで戻せます(Ctrl+Z / Ctrl+Y)。戻せるのは自分の操作だけで、他の人の変更は巻き戻りません。', placement: 'bottom' },
+                { selector: '#fbFit', title: '全体表示', description: '図全体が画面に収まる位置と大きさに戻します。', placement: 'bottom' },
+                { selector: '#fbPrint', title: '印刷', description: '図全体をA4横の1ページに収めて印刷します。', placement: 'bottom' },
+                { selector: '#fbBackBtn', title: '一覧に戻る', description: '図の編集が終わったら、ここから一覧(ホーム画面)に戻れます。\nハイライトされた「一覧に戻る」をクリックしてください。', placement: 'bottom', action: 'click' },
+                { selector: '#fbTutorialCard .fb-card-del', title: '図を削除する', description: '不要になった図は、カードのゴミ箱ボタンで削除できます(他の人の画面からも消えます)。\nハイライトされたゴミ箱をクリックして、練習用の図を削除しましょう。', placement: 'bottom', action: 'click', wait: 12000 },
+                { title: 'チュートリアルは以上です', description: '練習用の図は削除しました。特性要因図の一覧(ホーム画面)にある「使い方」ボタンから、いつでも見返せます。', placement: 'center' },
+            ];
+            const fbTut = reactive({
+                active: false, stepIndex: 0, hasTarget: false,
+                highlightStyle: {}, maskStyle: computeTutorialMaskStyle(null), popoverStyle: {},
+            });
+            const fbTutPopover = ref(null);
+            // チュートリアルで作った練習用の図。終了・スキップ・画面を離れたときは自動で削除し、作りこまれないようにする
+            const FB_TUTORIAL_TMP_KEY = 'gyoseki-up:fishboneTutorialDiagram';
+            const fbTutDiagramId = ref('');
+            const fbTutCtx = { router: null };
+            const fbTutForgetDiagram = () => { fbTutDiagramId.value = ''; try { localStorage.removeItem(FB_TUTORIAL_TMP_KEY); } catch (e) { /* 無視 */ } };
+            const fbTutCleanupDiagram = async (toList) => {
+                const id = fbTutDiagramId.value;
+                if (!id) return;
+                fbTutForgetDiagram();
+                const r = fbTutCtx.router;
+                // 編集画面を開いたまま削除すると「他の人に削除された」扱いになるので、先に一覧へ戻る
+                if (toList && r && r.currentRoute.value.path.startsWith('/fishbone/')) { await r.push('/fishbone'); await nextTick(); }
+                try { await FBData.remove(id); } catch (e) { console.error(e); }
+            };
+            let fbTutAction = null;
+            const fbTutClearAction = () => { if (fbTutAction) { fbTutAction(); fbTutAction = null; } };
+            const fbTutReflow = () => { if (fbTut.active) fbTutRender(); };
+            // markSeen=true: 最後まで見た/スキップした。false: 画面を離れるなどで中断(次回また案内する)
+            const fbTutEnd = (markSeen, toList) => {
+                fbTutClearAction();
+                fbTut.active = false;
+                fbTutCleanupDiagram(!!toList);
+                window.removeEventListener('resize', fbTutReflow);
+                window.removeEventListener('scroll', fbTutReflow, true);
+                if (markSeen) { try { localStorage.setItem(FB_TUTORIAL_SEEN_KEY, '1'); } catch (e) { /* 無視 */ } }
+            };
+            const fbTutPopoverStyle = (rect, placement, el) => {
+                if (placement === 'corner') {                          // 対象(キャンバス全体)を隠さないよう、左下に出す
+                    return { top: `${Math.max(8, window.innerHeight - el.offsetHeight - 16)}px`, left: '16px' };
+                }
+                return computeTutorialPopoverStyle(placement === 'center' ? null : rect, placement, el);
+            };
+            const fbTutRender = async () => {
+                const step = FB_TUTORIAL_STEPS[fbTut.stepIndex];
+                // 「クリックして進む」手順は、対象の画面が出る前から検知を始める(素早く押されても取りこぼさない)
+                fbTutClearAction();
+                if (step.action === 'click') {
+                    const idx = fbTut.stepIndex;
+                    const handler = (e) => {
+                        if (fbTut.active && fbTut.stepIndex === idx && e.target.closest && e.target.closest(step.selector)) {
+                            document.removeEventListener('click', handler, true);
+                            fbTutAction = null;
+                            fbTutGoTo(idx + 1);
+                        }
+                    };
+                    document.addEventListener('click', handler, true);
+                    fbTutAction = () => document.removeEventListener('click', handler, true);
+                }
+                let el = null;
+                if (step.selector) {
+                    el = await waitForElement(step.selector, { timeout: step.wait || 1500 });
+                    if (!fbTut.active) return;                         // 待機中にスキップ/終了された
+                    if (!el) { fbTutGoTo(fbTut.stepIndex + 1); return; }
+                    el.scrollIntoView({ block: 'center', behavior: 'auto' });
+                    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+                }
+                const rect = el ? el.getBoundingClientRect() : null;
+                fbTut.hasTarget = !!rect;
+                if (rect) {
+                    const pad = 6;
+                    fbTut.highlightStyle = { top: `${rect.top - pad}px`, left: `${rect.left - pad}px`, width: `${rect.width + pad * 2}px`, height: `${rect.height + pad * 2}px` };
+                }
+                fbTut.maskStyle = computeTutorialMaskStyle(rect);
+                await nextTick();
+                if (fbTutPopover.value) fbTut.popoverStyle = fbTutPopoverStyle(rect, step.placement, fbTutPopover.value);
+            };
+            const fbTutGoTo = (index) => {
+                if (index >= FB_TUTORIAL_STEPS.length) { fbTutEnd(true); return; }
+                fbTut.stepIndex = index;
+                // 次の画面の要素を待つ間は、全体を暗幕で覆って吹き出しだけを出しておく
+                fbTut.hasTarget = false;
+                fbTut.maskStyle = computeTutorialMaskStyle(null);
+                nextTick().then(() => { if (fbTutPopover.value) fbTut.popoverStyle = fbTutPopoverStyle(null, 'center', fbTutPopover.value); });
+                fbTutRender();
+            };
+            const fbTutStart = async () => {
+                if (fbTut.active) return;
+                fbTut.active = true;
+                fbTut.stepIndex = 0;
+                window.addEventListener('resize', fbTutReflow);
+                window.addEventListener('scroll', fbTutReflow, true);
+                await nextTick();
+                fbTutRender();
+            };
+            const FishboneTutorial = {
+                template: '#fishbone-tutorial-template',
+                setup() {
+                    const route = VueRouter.useRoute();
+                    fbTutCtx.router = VueRouter.useRouter();
+                    // 特性要因図の画面から離れたら中断する(次に開いたとき、また案内する)
+                    watch(() => route.path, (p) => { if (fbTut.active && !p.startsWith('/fishbone')) fbTutEnd(false); });
+                    onBeforeUnmount(() => { if (fbTut.active) fbTutEnd(false); });
+                    return {
+                        tut: fbTut, popoverRef: fbTutPopover,
+                        step: computed(() => FB_TUTORIAL_STEPS[fbTut.stepIndex] || {}),
+                        total: FB_TUTORIAL_STEPS.length,
+                        isLast: computed(() => fbTut.stepIndex === FB_TUTORIAL_STEPS.length - 1),
+                        skip: () => fbTutEnd(true, true),
+                        next: () => fbTutGoTo(fbTut.stepIndex + 1),
+                    };
+                }
+            };
+
+            /* ============ 一覧(デッキ)画面 ============ */
+            const FishboneList = {
+                template: '#fishbone-list-template',
+                setup() {
+                    const router = VueRouter.useRouter();
+                    const diagrams = ref([]);
+                    const thumbData = ref({});
+                    const loadError = ref('');
+                    const formatTime = (t) => new Date(t).toLocaleString('ja-JP', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+                    // カード用のサムネイル。図のレイアウトをそのまま縮小して描く(更新時刻ごとに取得し直す)
+                    const makeThumb = (root) => {
+                        const lay = layoutFishbone(root, '');
+                        return {
+                            vb: `${lay.vx} ${lay.vy} ${lay.vw} ${lay.vh}`,
+                            spine: lay.spine,
+                            bones: lay.bones.map(b => ({ x1: b.x1, y1: b.y1, x2: b.x2, y2: b.y2, thick: b.depth === 1 })),
+                            labels: lay.labels.map(l => l.depth === 0
+                                ? { x: l.x, y: l.y, w: l.w, h: l.h, fill: '#ffc000', stroke: '#000' }
+                                : l.depth === 1 ? { x: l.x, y: l.y, w: l.w, h: l.h, fill: l.color, stroke: l.color }
+                                : l.row ? { x: l.x, y: l.y + l.h - 5, w: l.w, h: 5, fill: '#cfd4da', stroke: 'none' }
+                                : { x: l.x, y: l.y, w: l.w, h: l.h, fill: '#fff', stroke: l.color }),
+                        };
+                    };
+                    const loadThumbs = (list) => list.forEach(d => {
+                        const key = d.id + ':' + d.updatedAt, cur = thumbData.value[d.id];
+                        if (cur && (cur.key === key || cur.loading === key)) return;
+                        thumbData.value = { ...thumbData.value, [d.id]: { ...(cur || {}), loading: key } };
+                        FBData.getBones(d.id).then(map => {
+                            const root = buildTree(map);
+                            thumbData.value = { ...thumbData.value, [d.id]: { key, count: Object.keys(map).length, thumb: root ? makeThumb(root) : null } };
+                        }).catch(e => console.error('thumbnail', e));
+                    });
+                    const thumb = (d) => thumbData.value[d.id] && thumbData.value[d.id].thumb;
+                    const count = (d) => thumbData.value[d.id] && thumbData.value[d.id].count != null ? thumbData.value[d.id].count : '…';
+
+                    const route = VueRouter.useRoute();
+                    const startTutorial = () => fbTutStart();
+                    let unsub = null;
+                    onMounted(() => {
+                        // 前回のチュートリアルの途中で閉じられて残った練習用の図(中身が空のまま)は、ここで片付ける
+                        try {
+                            const tmp = localStorage.getItem(FB_TUTORIAL_TMP_KEY);
+                            if (tmp && !fbTut.active) {
+                                localStorage.removeItem(FB_TUTORIAL_TMP_KEY);
+                                FBData.getBones(tmp).then(map => {
+                                    const recs = Object.values(map);
+                                    if (recs.length === 1 && recs[0].parentId == null && recs[0].text === '結果') return FBData.remove(tmp);
+                                }).catch(e => console.error(e));
+                            }
+                        } catch (e) { /* 無視 */ }
+                        // 特性要因図を初めて開いたときは、チュートリアルを自動で始める
+                        try {
+                            if (!localStorage.getItem(FB_TUTORIAL_SEEN_KEY)) {
+                                setTimeout(() => { if (route.path === '/fishbone') fbTutStart(); }, 600);
+                            }
+                        } catch (e) { /* 無視 */ }
+                        unsub = FBData.subscribeList(list => { diagrams.value = list; loadThumbs(list); },
+                            e => { console.error(e); loadError.value = '一覧を読み込めませんでした。'; });
+                    });
+                    onBeforeUnmount(() => { if (unsub) unsub(); });
+
+                    const open = (id) => router.push('/fishbone/' + id);
+                    const createDiagram = async () => {
+                        const inTutorial = fbTut.active;
+                        try {
+                            pendingEditRoot = true;
+                            const id = await FBData.create(mk('結果'));
+                            if (inTutorial) {                              // チュートリアルで作った練習用の図として記録する
+                                fbTutDiagramId.value = id;
+                                try { localStorage.setItem(FB_TUTORIAL_TMP_KEY, id); } catch (e) { /* 無視 */ }
+                            }
+                            open(id);
+                        } catch (e) { pendingEditRoot = false; console.error(e); alert('作成できませんでした。'); }
+                    };
+                    const createSample = async () => {
+                        try { open(await FBData.create(sampleRoot())); }
+                        catch (e) { console.error(e); alert('作成できませんでした。'); }
+                    };
+                    const deleteDiagram = async (d) => {
+                        const isPractice = d.id === fbTutDiagramId.value;      // チュートリアルの練習用の図は、確認なしで削除する
+                        if (!isPractice && !confirm(`「${d.title || '(無題)'}」を削除しますか？\nこの図は他の人からも見えなくなります。`)) return;
+                        try { await FBData.remove(d.id); if (isPractice) fbTutForgetDiagram(); } catch (e) { console.error(e); alert('削除できませんでした。'); }
+                    };
+                    return { diagrams, loadError, formatTime, thumb, count, open, createDiagram, createSample, deleteDiagram, startTutorial, tutDiagramId: fbTutDiagramId };
+                }
+            };
+
+            /* ============ 編集画面(キャンバス) ============ */
+            const FishboneEditor = {
+                template: '#fishbone-editor-template',
+                directives: { fbFocus: { mounted(el) { el.focus(); el.select(); } } },
+                setup() {
+                    const route = VueRouter.useRoute(), router = VueRouter.useRouter();
+                    const diagId = computed(() => route.params.id);
+                    const goList = () => router.push('/fishbone');
+
+                    const current = ref(null);                           // { id, root }
+                    const editingId = ref('');
+                    const hover = ref(null);
+                    const drag = ref(null);
+                    const stageRef = ref(null);
+                    const stageH = ref(600);
+                    const box = ref({ w: 800, h: 600 });
+                    const view = ref({ x: 0, y: 0, k: 1 });           // k = 画面1pxあたりの図の座標の長さ
+                    const viewBox = computed(() => `${view.value.x} ${view.value.y} ${box.value.w * view.value.k} ${box.value.h * view.value.k}`);
+                    const hitW = computed(() => 18 * Math.max(1, view.value.k));
+                    let pan = null, panMoved = false, justDragged = false;
+                    const svgRef = ref(null);
+                    const saveError = ref(false);
+                    let editOrig = '';
+                    const fontTick = ref(0);                              // Webフォント読込後に文字幅を測り直す
+                    const layout = computed(() => { fontTick.value; return current.value ? layoutFishbone(current.value.root, editingId.value) : null; });
+
+                    /* --- 骨単位の保存と、30世代の取り消し/やり直し ---
+                       履歴は「変わった骨だけ」の差分(before/after)。取り消しても、他の人が編集した別の骨は巻き戻らない。 */
+                    let baseFlat = {};                                   // 保存済みの最新(他の人の変更も含む)
+                    let createdId = '';                                  // 作ったばかりの骨(最初の文字入力は作成と同じ履歴にまとめる)
+                    let writeQueue = Promise.resolve();                  // 書き込みは順番どおりに行う
+                    const undoStack = ref([]), redoStack = ref([]);
+                    const canUndo = computed(() => undoStack.value.length > 0);
+                    const canRedo = computed(() => redoStack.value.length > 0);
+                    const sameRec = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+                    const commit = (opts = {}) => {
+                        if (!current.value) return;
+                        const now = flatten(current.value.root);
+                        const d = diffFlat(baseFlat, now);
+                        if (!d.n) return;
+                        baseFlat = now;
+                        const id = current.value.id, title = current.value.root.text, ops = Object.keys(d.after).map(k => ({ id: k, rec: d.after[k] }));
+                        writeQueue = writeQueue.then(() => FBData.apply(id, ops, title)).then(() => { saveError.value = false; })
+                            .catch(e => { console.error(e); saveError.value = true; });
+                        if (opts.noHistory) return;
+                        const top = undoStack.value[undoStack.value.length - 1];
+                        if (opts.merge && top) {
+                            Object.keys(d.after).forEach(k => {
+                                top.after[k] = d.after[k];
+                                if (!(k in top.before)) top.before[k] = d.before[k];
+                                if (sameRec(top.before[k], top.after[k])) { delete top.before[k]; delete top.after[k]; }   // 作って消した等、差し引きゼロ
+                            });
+                            if (!Object.keys(top.after).length) undoStack.value.pop();
+                        } else {
+                            undoStack.value.push({ before: d.before, after: d.after });
+                            if (undoStack.value.length > HISTORY_MAX) undoStack.value.shift();
+                            redoStack.value = [];
+                            createdId = '';
+                        }
+                    };
+                    const applyPatch = (side) => {
+                        const flat = { ...baseFlat };
+                        Object.keys(side).forEach(k => { if (side[k]) flat[k] = side[k]; else delete flat[k]; });
+                        const tree = buildTree(flat);
+                        if (!tree) return;
+                        editingId.value = ''; hover.value = null;
+                        current.value.root = tree;
+                        commit({ noHistory: true });
+                    };
+                    const undo = () => {
+                        const e = undoStack.value.pop();
+                        if (!e) return;
+                        applyPatch(e.before);
+                        redoStack.value.push(e);
+                        if (redoStack.value.length > HISTORY_MAX) redoStack.value.shift();
+                    };
+                    const redo = () => {
+                        const e = redoStack.value.pop();
+                        if (!e) return;
+                        applyPatch(e.after);
+                        undoStack.value.push(e);
+                        if (undoStack.value.length > HISTORY_MAX) undoStack.value.shift();
+                    };
+
+                    /* --- 図を開く / 他の人の変更を反映(リアルタイム) --- */
+                    const measure = () => {
+                        const nav = document.querySelector('nav.navbar');
+                        stageH.value = Math.max(300, window.innerHeight - (nav ? nav.offsetHeight : 56));
+                        const el = stageRef.value;
+                        if (el) { const r = el.getBoundingClientRect(); box.value = { w: r.width, h: stageH.value }; }
+                    };
+                    let unsubs = [], loaded = false, gone = false;
+                    const closeSubs = () => { unsubs.forEach(u => u()); unsubs = []; };
+                    const onBones = (map) => {
+                        if (!loaded) {
+                            const tree = buildTree(map);
+                            if (!tree) { if (!gone) { gone = true; goList(); } return; }
+                            loaded = true;
+                            baseFlat = map;
+                            current.value = { id: diagId.value, root: tree };
+                            undoStack.value = []; redoStack.value = []; createdId = '';
+                            Vue.nextTick(() => {
+                                measure(); fitView();
+                                if (pendingEditRoot) {
+                                    pendingEditRoot = false;
+                                    if (!fbTut.active) {                   // チュートリアル中は入力状態にしない(練習用の図を作りこませない)
+                                        editOrig = tree.text;
+                                        editingId.value = tree.id;
+                                    }
+                                }
+                            });
+                            return;
+                        }
+                        if (!diffFlat(baseFlat, map).n) return;            // 自分の書き込みがそのまま返ってきただけ
+                        const editing = editingId.value ? findNode(current.value.root, editingId.value) : null;
+                        const keepText = editing ? editing.text : null;
+                        baseFlat = map;
+                        const tree = buildTree(map);
+                        if (!tree) return;
+                        if (editing) { const n = findNode(tree, editing.id); if (n) n.text = keepText; }   // 入力中の骨は文字を上書きしない
+                        current.value.root = tree;
+                    };
+                    const openDiagram = (id) => {
+                        closeSubs();
+                        loaded = false; gone = false;
+                        current.value = null; editingId.value = ''; hover.value = null; drag.value = null;
+                        unsubs.push(onSnapshot(doc(diagramsCol(), id), snap => {
+                            if (!snap.exists() && loaded && !gone) { gone = true; alert('この図は他の人によって削除されました。'); goList(); }
+                        }, e => console.error(e)));
+                        unsubs.push(onSnapshot(bonesCol(id), snap => {
+                            if (snap.metadata.hasPendingWrites) return;    // 自分の未確定の書き込みを含むスナップショットは、確定してから反映する
+                            onBones(recsOf(snap));
+                        }, e => { console.error(e); if (!gone) { gone = true; alert('図を読み込めませんでした。'); goList(); } }));
+                    };
+                    watch(diagId, (id) => { if (id) openDiagram(id); }, { immediate: true });
+
+                    /* --- 自動整列(1回の操作=履歴1件) --- */
+                    const stripLayout = (n) => { delete n.pos; delete n.len; n.children.forEach(stripLayout); };
+                    const autoArrange = () => {
+                        if (!current.value) return;
+                        const root = current.value.root;
+                        stripLayout(root);
+                        // ルール1: 子の骨は親の骨の両側に互い違いに出す
+                        //   背骨の子=上/下、斜めの骨の子(横の骨)=左/右、横の骨の子(斜めの骨)=外側(上)/内側(下)
+                        const alternate = (n) => n.children.forEach((c, i) => {
+                            if (n === root) { c.side = i % 2 === 0 ? -1 : 1; delete c.flip; }
+                            else if (i % 2 === 1) c.flip = true; else delete c.flip;
+                            alternate(c);
+                        });
+                        alternate(root);
+                        // ルール2: どの枠も、他の枠や骨の線と重ならない
+                        const left = resolveOverlaps(root);
+                        if (left) console.warn(`重なりを${left}件解消できませんでした`);
+                        commit();
+                        fitView();
+                    };
+                    // 図全体が表示範囲にちょうど収まる位置と縮尺にする
+                    const fitView = () => {
+                        const lay = layout.value;
+                        if (!lay) return;
+                        const { w, h } = box.value;
+                        const k = Math.max(0.6, lay.vw / w, lay.vh / h);
+                        view.value = { k, x: lay.vx + lay.vw / 2 - w * k / 2, y: lay.vy + lay.vh / 2 - h * k / 2 };
+                    };
+                    // ホイールでカーソル位置を中心に拡大縮小
+                    const onWheel = (e) => {
+                        const r = stageRef.value.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
+                        const v = view.value, k2 = Math.min(6, Math.max(0.1, v.k * Math.exp(e.deltaY * 0.0015)));
+                        view.value = { k: k2, x: v.x + px * (v.k - k2), y: v.y + py * (v.k - k2) };
+                    };
+                    // 空白を押してドラッグ: キャンバスを移動
+                    const onSvgDown = (e) => {
+                        if (e.button !== 0) return;
+                        const t = e.target;
+                        if ((t.classList && t.classList.contains('fb-hit')) || (t.closest && t.closest('.fb-label'))) return;
+                        panMoved = false;
+                        pan = { sx: e.clientX, sy: e.clientY, x0: view.value.x, y0: view.value.y };
+                    };
+
+                    /* --- ホバー → ゴースト --- */
+                    const toSvg = (e) => {
+                        const svg = svgRef.value, pt = svg.createSVGPoint();
+                        pt.x = e.clientX; pt.y = e.clientY;
+                        return pt.matrixTransform(svg.getScreenCTM().inverse());
+                    };
+                    const onHover = (e, boneId) => {
+                        if (editingId.value) { hover.value = null; return; }
+                        if (drag.value && drag.value.active) return;      // ドラッグ中は最寄りの骨への吸着で決める
+                        if (pan) return;
+                        const p = toSvg(e);
+                        hover.value = { boneId, x: p.x, y: p.y, overLabel: false };   // 骨にホバー = 作成モード
+                    };
+                    // 骨から離れても、最後にホバーした骨を親としたままゴーストがカーソルに付いてくる(左クリックで確定、右クリックで消去)
+                    const onSvgMove = (e) => {
+                        if (editingId.value || !hover.value) return;
+                        if (drag.value && drag.value.active) return;
+                        if (e.target.classList && e.target.classList.contains('fb-hit')) return;   // 骨の上は onHover が処理
+                        const p = toSvg(e);
+                        hover.value = { ...hover.value, x: p.x, y: p.y, overLabel: !!(e.target.closest && e.target.closest('.fb-label')) };
+                    };
+                    const onSvgClick = (e) => {
+                        const t = e.target;
+                        if (t.closest && t.closest('.fb-label')) return;                          // 枠のクリックは編集
+                        if (panMoved) { panMoved = false; return; }                                // キャンバスを動かした直後のclickは無視
+                        addFromGhost();                                                             // 左クリック = ゴーストの位置に作成(ゴーストが無ければ何もしない)
+                    };
+                    // 右クリック = ゴーストを消して移動モードへ(骨に再度ホバーすると作成モード)
+                    const onContextMenu = () => { hover.value = null; };
+                    const diagGhost = (bx, by, sgn, len = FB.GHOST_H) => {
+                        const H = len, tx = bx - H * FB.SLANT, ty = by + sgn * H, w = 100;
+                        return { lines: [{ x1: tx, y1: ty, x2: bx, y2: by }],
+                            rect: { x: tx - w / 2, y: sgn < 0 ? ty - FB.BOX_H : ty, w, h: FB.BOX_H } };
+                    };
+                    const subtreeIds = (node, set = new Set()) => { set.add(node.id); node.children.forEach(c => subtreeIds(c, set)); return set; };
+                    const ghost = computed(() => {
+                        const h = hover.value, lay = layout.value, root = current.value && current.value.root;
+                        if (!h || !lay) return null;
+                        if (!isValidTarget(h.boneId)) return null;
+                        // pos = 親の骨の根元からの距離(横位置) / len = 骨の長さ(縦位置)。確定するとこの位置・長さでそのまま付く。
+                        if (h.overLabel) return null;                       // 既存の枠の上では追加せず、枠の編集を優先する
+                        if (h.boneId === 'spine') {
+                            const side = h.y < 0 ? -1 : 1;
+                            const len = Math.max(48, Math.abs(h.y));
+                            const off = Math.max(24, -(h.x + len * FB.SLANT));   // 根元は、先端(カーソル)から傾き分だけ右
+                            const index = lay.spine.kids[side].filter(x => x > -off).length;
+                            return { parentId: root.id, side, index, pos: off, len, ...diagGhost(-off, 0, side, len) };
+                        }
+                        const b = lay.bones.find(x => x.id === h.boneId);
+                        if (!b) return null;
+                        if (b.kind === 'diag') {               // 斜めの骨 → 横の骨を追加(骨の左側にカーソルがあれば左向き、右側なら右向き)
+                            const d = Math.min(b.H + 40, Math.max(FB.PAD0, (h.y - b.y2) * b.sgn));
+                            const ax = b.x2 - b.dx * d / b.H, ay = b.y2 + b.sgn * d;
+                            const flip = h.x > ax, dir = flip ? 1 : -1;
+                            const Lg = Math.max(90, Math.abs(h.x - ax)), w = Math.min(100, Lg);
+                            return { parentId: b.id, flip, index: b.childPos.filter(c => c.flip === flip && c.d < d).length, pos: d, len: Lg,
+                                lines: [{ x1: ax + dir * Lg, y1: ay, x2: ax, y2: ay }],
+                                rect: { x: flip ? ax + Lg - w : ax - Lg, y: b.sgn < 0 ? ay - FB.ROW_LBL_H : ay, w, h: FB.ROW_LBL_H } };
+                        }
+                        // 横の骨 → 斜めの骨を追加(線の外側にカーソルがあれば外向き、内側なら内向き)
+                        const rel = (h.y - b.y2) * b.sgn;
+                        const flip = rel < 0, kidSgn = flip ? -b.sgn : b.sgn;
+                        const len = Math.max(48, Math.abs(rel));
+                        const off = Math.min(b.L, Math.max(12, b.dir * (h.x + len * FB.SLANT - b.x2)));
+                        return { parentId: b.id, flip, index: b.childPos.filter(c => c.flip === flip && c.p < off).length, pos: off, len,
+                            ...diagGhost(b.x2 + b.dir * off, b.y2, kidSgn, len) };
+                    });
+                    // ドラッグ中の移動先として有効か（自分・配下は不可／骨の種類が合わない場所は不可）
+                    function isValidTarget(boneId) {
+                        const d = drag.value, lay = layout.value;
+                        if (!d || !d.active || !d.node) return true;
+                        if (d.ids.has(boneId)) return false;
+                        const b0 = lay.bones.find(x => x.id === boneId);
+                        const makesDiag = !b0 || b0.kind !== 'diag';     // 背骨・横の骨の上には斜めの骨が付く
+                        return makesDiag === (d.depth % 2 === 1);
+                    }
+                    // ドラッグ中は、骨に乗っていなくても最寄りの有効な骨にゴーストを吸着させる
+                    const distToSeg = (p, x1, y1, x2, y2) => {
+                        const dx = x2 - x1, dy = y2 - y1, len2 = dx * dx + dy * dy || 1;
+                        const t = Math.max(0, Math.min(1, ((p.x - x1) * dx + (p.y - y1) * dy) / len2));
+                        return Math.hypot(p.x - (x1 + t * dx), p.y - (y1 + t * dy));
+                    };
+                    const snapToNearest = (p) => {
+                        const lay = layout.value;
+                        let best = null, bestD = 160, curD = Infinity;
+                        const keep = hover.value && hover.value.boneId;
+                        const cands = [{ id: 'spine', x1: lay.spine.x1, y1: 0, x2: lay.spine.x2, y2: 0 }, ...lay.bones];
+                        cands.forEach(c => {
+                            if (!isValidTarget(c.id)) return;
+                            const dist = distToSeg(p, c.x1, c.y1, c.x2, c.y2);
+                            if (c.id === keep) curD = dist;
+                            if (dist < bestD) { bestD = dist; best = c.id; }
+                        });
+                        // 縦に引っ張って骨から離れても、いま掴んでいる骨にゴーストが付いたままにする(別の骨が明らかに近いときだけ乗り換え)
+                        if (keep && curD < bestD + 80) best = keep;
+                        hover.value = best ? { boneId: best, x: p.x, y: p.y } : null;
+                    };
+
+                    const addFromGhost = () => {
+                        if (justDragged) return;                           // ドラッグで確定した直後のclickは無視
+                        const g = ghost.value;
+                        if (!g) return;
+                        const root = current.value.root;
+                        const parent = findNode(root, g.parentId);
+                        if (!parent) return;
+                        const node = mk('');
+                        node.pos = Math.round(g.pos);
+                        if (g.len != null) node.len = Math.round(g.len);
+                        if (parent === root) node.side = g.side; else if (g.flip) node.flip = true;
+                        const group = parent.children.filter(sameGroup(root, parent, g));     // 同じ側の並び順から全体の位置に直す
+                        const at = g.index < group.length ? parent.children.indexOf(group[g.index]) : parent.children.length;
+                        parent.children.splice(at, 0, node);
+                        setOrder(parent, node);
+                        commit();                                          // 作成 = 履歴1件(骨1本の書き込み)
+                        createdId = node.id;
+                        editOrig = '';
+                        editingId.value = node.id;
+                        hover.value = null;
+                    };
+
+                    /* --- ドラッグ移動 --- */
+                    const onLabelDown = (e, l) => {
+                        if (e.button !== 0 || l.depth === 0 || editingId.value) return;
+                        drag.value = { node: l.node, depth: l.depth, w: l.w, h: l.h, ids: subtreeIds(l.node),
+                            sx: e.clientX, sy: e.clientY, x: 0, y: 0, active: false };
+                    };
+                    // 骨の上で押して引っ張ると、ゴーストを好きな骨・位置へ運べる
+                    const onBoneDown = (e) => {
+                        if (e.button !== 0 || editingId.value) return;
+                        drag.value = { node: null, ids: new Set(), sx: e.clientX, sy: e.clientY, x: 0, y: 0, active: false };
+                    };
+                    const onWindowMove = (e) => {
+                        if (pan) {
+                            if (Math.hypot(e.clientX - pan.sx, e.clientY - pan.sy) > 3) panMoved = true;
+                            document.body.classList.add('fb-panning');
+                            const k = view.value.k;
+                            view.value = { ...view.value, x: pan.x0 - (e.clientX - pan.sx) * k, y: pan.y0 - (e.clientY - pan.sy) * k };
+                            return;
+                        }
+                        const d = drag.value;
+                        if (!d || !svgRef.value) return;
+                        if (!d.active) {
+                            if (Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 5) return;
+                            d.active = true;
+                            document.body.classList.add('fb-dragging');
+                        }
+                        const p = toSvg(e);
+                        d.x = p.x; d.y = p.y;
+                        if (d.node) snapToNearest(p);                                   // 既存の枠の移動: 最寄りの骨へ吸着
+                        else if (hover.value) hover.value = { ...hover.value, x: p.x, y: p.y, overLabel: false };   // 新規: 掴んだ骨の子として自由に配置
+                    };
+                    const onWindowUp = () => {
+                        if (pan) { pan = null; document.body.classList.remove('fb-panning'); return; }
+                        const d = drag.value;
+                        if (!d) return;
+                        document.body.classList.remove('fb-dragging');
+                        if (d.active) {
+                            if (d.node) moveNode(d.node, ghost.value);       // 既存の枠の移動
+                            else addFromGhost();                             // ゴーストを引っ張って新規追加
+                            justDragged = true;
+                            setTimeout(() => { justDragged = false; }, 0);   // 直後のclickで編集に入らないように
+                        }
+                        drag.value = null;
+                        hover.value = null;
+                    };
+                    const moveNode = (node, g) => {
+                        if (!g) return;
+                        const root = current.value.root;
+                        const target = findNode(root, g.parentId), oldParent = findParent(root, node.id);
+                        if (!target || !oldParent) return;
+                        const grp = sameGroup(root, target, g);
+                        const q = target.children.filter(grp).indexOf(node);
+                        const idx = (q >= 0 && q < g.index) ? g.index - 1 : g.index;     // 同じ並びの中を動かすときの位置補正
+                        oldParent.children.splice(oldParent.children.indexOf(node), 1);
+                        if (target === root) { node.side = g.side; delete node.flip; }
+                        else { delete node.side; if (g.flip) node.flip = true; else delete node.flip; }
+                        const group = target.children.filter(grp);
+                        const at = idx < group.length ? target.children.indexOf(group[idx]) : target.children.length;
+                        node.pos = Math.round(g.pos);
+                        if (g.len != null) node.len = Math.round(g.len); else delete node.len;
+                        target.children.splice(at, 0, node);
+                        setOrder(target, node);
+                        commit();                                          // 移動した骨だけを書く(子孫は親が変わらないので対象外)
+                    };
+                    const onKeyDown = (e) => {
+                        if (!current.value || fbTut.active) return;          // チュートリアル中はショートカットも無効
+                        const mod = e.ctrlKey || e.metaKey, key = (e.key || '').toLowerCase();
+                        if (mod && !editingId.value && (key === 'z' || key === 'y')) {       // 入力中は入力欄の標準の取り消しに任せる
+                            e.preventDefault();
+                            if (key === 'y' || e.shiftKey) redo(); else undo();
+                            return;
+                        }
+                        if (e.key === 'Escape' && !editingId.value) { hover.value = null; drag.value = null; document.body.classList.remove('fb-dragging'); }
+                    };
+                    let ro = null;
+                    onMounted(() => {
+                        document.body.classList.add('fb-noscroll');
+                        measure();
+                        window.addEventListener('resize', measure);
+                        window.addEventListener('mousemove', onWindowMove);
+                        window.addEventListener('mouseup', onWindowUp);
+                        window.addEventListener('keydown', onKeyDown);
+                        if (stageRef.value && window.ResizeObserver) { ro = new ResizeObserver(measure); ro.observe(stageRef.value); }
+                        if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { fontTick.value++; });
+                    });
+                    onBeforeUnmount(() => {
+                        closeSubs();
+                        if (ro) ro.disconnect();
+                        document.body.classList.remove('fb-noscroll', 'fb-panning', 'fb-dragging');
+                        window.removeEventListener('resize', measure);
+                        window.removeEventListener('mousemove', onWindowMove);
+                        window.removeEventListener('mouseup', onWindowUp);
+                        window.removeEventListener('keydown', onKeyDown);
+                    });
+
+                    /* --- 編集 --- */
+                    const startEdit = (node) => { if (justDragged) return; editOrig = node.text; editingId.value = node.id; hover.value = null; };
+                    const commitEdit = () => {
+                        const id = editingId.value;
+                        editingId.value = '';
+                        if (!id || !current.value) return;
+                        const root = current.value.root, node = findNode(root, id);
+                        if (!node) return;
+                        node.text = node.text.trim();
+                        if (!node.text) {
+                            if (node === root) node.text = '結果';
+                            else if (!node.children.length) { removeNode(node, true); return; }          // 空のままの骨は消す
+                        }
+                        commit({ merge: id === createdId });                // 作った直後の最初の文字入力は、作成と同じ履歴にまとめる
+                        if (id === createdId) createdId = '';
+                    };
+                    const cancelEdit = () => {
+                        const node = findNode(current.value.root, editingId.value);
+                        if (node) node.text = editOrig;
+                        document.activeElement && document.activeElement.blur();
+                    };
+                    const removeNode = (node, silent) => {
+                        const root = current.value.root, parent = findParent(root, node.id);
+                        if (!parent) return;
+                        if (!silent && node.children.length && !confirm('この骨と配下の骨をすべて削除しますか？')) return;
+                        const wasCreated = node.id === createdId;
+                        parent.children.splice(parent.children.indexOf(node), 1);
+                        editingId.value = '';
+                        commit({ merge: wasCreated });                      // 作ったばかりの骨を消した場合は、履歴には何も残さない
+                        if (wasCreated) createdId = '';
+                    };
+
+                    /* --- 印刷: 図全体を1ページに。画面用とは別に、文字もSVGの<text>で描いた印刷用の絵を作る --- */
+                    const isLight = (hex) => {
+                        const n = parseInt(hex.slice(1), 16);
+                        return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) > 145;
+                    };
+                    const escXml = (t) => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+                    const printDiagram = () => {
+                        if (!current.value) return;
+                        const lay = layoutFishbone(current.value.root, '');        // 入力中の枠の広がりは含めない
+                        const parts = [];
+                        parts.push(`<line x1="${lay.spine.x1}" y1="0" x2="${lay.spine.x2}" y2="0" stroke="#222" stroke-width="7" marker-end="url(#pa-lg)"/>`);
+                        lay.bones.forEach(b => parts.push(`<line x1="${b.x1}" y1="${b.y1}" x2="${b.x2}" y2="${b.y2}" stroke="#222" stroke-width="${b.depth === 1 ? 3.5 : 2}" marker-end="url(#pa)"/>`));
+                        lay.labels.forEach(l => {
+                            const cx = l.x + l.w / 2, cy = l.y + l.h / 2, t = escXml(l.node.text || '');
+                            if (l.depth === 0) parts.push(`<rect x="${l.x}" y="${l.y}" width="${l.w}" height="${l.h}" fill="#ffc000" stroke="#000" stroke-width="3"/><text x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="central" font-size="18" font-weight="700" fill="#000">${t}</text>`);
+                            else if (l.depth === 1) parts.push(`<rect x="${l.x}" y="${l.y}" width="${l.w}" height="${l.h}" rx="3" fill="${l.color}" stroke="${l.color}" stroke-width="2"/><text x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="central" font-size="13" font-weight="700" fill="${isLight(l.color) ? '#000' : '#fff'}">${t}</text>`);
+                            else if (l.row) parts.push(`<text x="${l.dir > 0 ? l.x + l.w - 2 : l.x + 2}" y="${l.sgn < 0 ? l.y + l.h - 8 : l.y + 8}" text-anchor="${l.dir > 0 ? 'end' : 'start'}" dominant-baseline="central" font-size="13" fill="#222">${t}</text>`);
+                            else parts.push(`<rect x="${l.x}" y="${l.y}" width="${l.w}" height="${l.h}" rx="3" fill="#fff" stroke="${l.color}" stroke-width="2"/><text x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="central" font-size="13" fill="${l.color}">${t}</text>`);
+                        });
+                        const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${lay.vx} ${lay.vy} ${lay.vw} ${lay.vh}" preserveAspectRatio="xMidYMid meet" style="font-family: 'Inter','Noto Sans JP',sans-serif">
+                            <defs>
+                                <marker id="pa" viewBox="0 0 10 10" refX="10" refY="5" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#222"/></marker>
+                                <marker id="pa-lg" viewBox="0 0 10 10" refX="10" refY="5" markerUnits="userSpaceOnUse" markerWidth="26" markerHeight="26" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#222"/></marker>
+                            </defs>${parts.join('')}</svg>`;
+                        const now = new Date().toLocaleString('ja-JP', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+                        document.getElementById('fb-print').innerHTML = `<div class="fb-print-title">${escXml(current.value.root.text || '特性要因図')}<small>${now} 印刷</small></div>${svg}`;
+                        // 印刷中だけ、A4横・余白10mmにし、この画面以外を隠す(他の画面の印刷には影響させない)
+                        const pageStyle = document.createElement('style');
+                        pageStyle.textContent = '@page { size: A4 landscape; margin: 10mm; }';
+                        document.head.appendChild(pageStyle);
+                        document.body.classList.add('fb-printing');
+                        const cleanup = () => {
+                            window.removeEventListener('afterprint', cleanup);
+                            document.body.classList.remove('fb-printing');
+                            pageStyle.remove();
+                            document.getElementById('fb-print').innerHTML = '';
+                        };
+                        window.addEventListener('afterprint', cleanup);
+                        window.print();
+                    };
+
+                    /* --- 見た目 --- */
+                    const labelStyle = (l) => {
+                        const st = labelBase(l);
+                        if (drag.value && drag.value.active && drag.value.node && drag.value.node.id === l.id) { st.opacity = '.3'; st.pointerEvents = 'none'; }
+                        return st;
+                    };
+                    const labelBase = (l) => {
+                        if (l.depth === 0) return { background: '#ffc000', border: '3px solid #000', fontSize: '18px', fontWeight: 'bold', color: '#000' };
+                        if (l.depth === 1) return { background: l.color, color: isLight(l.color) ? '#000' : '#fff', border: '2px solid ' + l.color, fontWeight: 'bold', borderRadius: '3px' };
+                        if (l.row) return { color: '#222', justifyContent: l.dir > 0 ? 'flex-end' : 'flex-start', alignItems: l.sgn < 0 ? 'flex-end' : 'flex-start', padding: '0 2px 2px' };
+                        return { background: '#fff', color: l.color, border: '2px solid ' + l.color, borderRadius: '3px' };
+                    };
+
+                    return { stageRef, stageH, viewBox, hitW, onWheel, onSvgDown, onContextMenu, onSvgMove, onSvgClick, autoArrange, fitView, printDiagram,
+                        drag, onLabelDown, onBoneDown, editingId, hover, svgRef, layout, ghost, canUndo, canRedo, undo, redo, saveError,
+                        onHover, addFromGhost, startEdit, commitEdit, cancelEdit, removeNode, labelStyle };
+                }
+            };
+
+            return { FishboneList, FishboneEditor, FishboneTutorial };
+        })();
+
         // --- Router ---
         const routes = [
             { path: '/', component: InitiativeList },
             { path: '/list', redirect: '/' },
             { path: '/settings', component: Settings },
+            { path: '/fishbone', component: Fishbone.FishboneList },
+            { path: '/fishbone/:id', component: Fishbone.FishboneEditor },
         ];
         const router = createRouter({
             history: createWebHashHistory(),
@@ -2545,6 +3751,8 @@
                   };
             }
         });
+
+        app.component('fishbone-tutorial', Fishbone.FishboneTutorial);
 
         app.component('tom-select', {
             inheritAttrs: false,
