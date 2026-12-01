@@ -1129,6 +1129,7 @@
                 </div>
                 <button id="fbFit" class="btn btn-light border shadow-sm fb-side-btn" @click="fitView" title="全体が映る位置と縮尺に戻す"><i class="bi bi-arrows-fullscreen me-2"></i>全体表示</button>
                 <button id="fbPrint" class="btn btn-light border shadow-sm fb-side-btn" @click="printDiagram" title="全体を1ページで印刷"><i class="bi bi-printer me-2"></i>印刷</button>
+                <button id="fbExcel" class="btn btn-light border shadow-sm fb-side-btn" @click="exportExcel" title="図を、編集できるExcelの図形として書き出す"><i class="bi bi-file-earmark-excel me-2"></i>Excel出力</button>
                 <div v-if="saveError" class="badge text-bg-danger fw-normal">保存できませんでした。通信を確認してください</div>
             </div>
             <svg v-if="layout" ref="svgRef" class="fishbone-svg" :viewBox="viewBox"
@@ -2264,6 +2265,117 @@
                 return findOverlaps(layoutFishbone(root, '')).length;
             }
 
+            /* ============ Excel出力(図形) ============
+               図を、Excelの編集できる図形(四角形・線・矢印)のグループとして .xlsx に書き出す。
+               外部ライブラリは使わず、.xlsx(=ZIPの中にXML)をここで組み立てる。 */
+            const XL_EMU = 9525;                                   // 画面の1px = 9525 EMU(Excelの図形の単位)
+            const xlEsc = (t) => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+            const xlIsLight = (hex) => {
+                const n = parseInt(hex.replace('#', ''), 16);
+                return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) > 145;
+            };
+            function xlDrawingXml(lay, title) {
+                const E = (v) => Math.round(v * XL_EMU);
+                const ox = lay.vx, oy = lay.vy;
+                let id = 2;                                          // 2 はグループ自身
+                const parts = [];
+                const line = (name, x1, y1, x2, y2, wpx, arrow) => {
+                    const ax = x1 - ox, ay = y1 - oy, bx = x2 - ox, by = y2 - oy;
+                    const flip = `${bx < ax ? ' flipH="1"' : ''}${by < ay ? ' flipV="1"' : ''}`;
+                    parts.push(`<xdr:cxnSp macro=""><xdr:nvCxnSpPr><xdr:cNvPr id="${++id}" name="${xlEsc(name)}"/><xdr:cNvCxnSpPr/></xdr:nvCxnSpPr>` +
+                        `<xdr:spPr><a:xfrm${flip}><a:off x="${E(Math.min(ax, bx))}" y="${E(Math.min(ay, by))}"/><a:ext cx="${E(Math.abs(bx - ax))}" cy="${E(Math.abs(by - ay))}"/></a:xfrm>` +
+                        `<a:prstGeom prst="line"><a:avLst/></a:prstGeom><a:ln w="${E(wpx)}" cap="flat"><a:solidFill><a:srgbClr val="222222"/></a:solidFill>` +
+                        `<a:tailEnd type="triangle" w="${arrow}" len="${arrow}"/></a:ln></xdr:spPr></xdr:cxnSp>`);
+                };
+                const box = (name, x, y, w, h, o) => {
+                    const run = o.text
+                        ? `<a:r><a:rPr lang="ja-JP" sz="${o.size}" b="${o.bold ? 1 : 0}"><a:solidFill><a:srgbClr val="${o.color}"/></a:solidFill><a:latin typeface="Yu Gothic UI"/><a:ea typeface="Yu Gothic UI"/></a:rPr><a:t>${xlEsc(o.text)}</a:t></a:r>`
+                        : `<a:endParaRPr lang="ja-JP" sz="${o.size}"/>`;
+                    parts.push(`<xdr:sp macro="" textlink=""><xdr:nvSpPr><xdr:cNvPr id="${++id}" name="${xlEsc(name)}"/><xdr:cNvSpPr/></xdr:nvSpPr>` +
+                        `<xdr:spPr><a:xfrm><a:off x="${E(x - ox)}" y="${E(y - oy)}"/><a:ext cx="${E(w)}" cy="${E(h)}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom>` +
+                        (o.fill ? `<a:solidFill><a:srgbClr val="${o.fill}"/></a:solidFill>` : '<a:noFill/>') +
+                        (o.stroke ? `<a:ln w="${E(o.strokeW)}"><a:solidFill><a:srgbClr val="${o.stroke}"/></a:solidFill></a:ln>` : '<a:ln><a:noFill/></a:ln>') + `</xdr:spPr>` +
+                        `<xdr:txBody><a:bodyPr vertOverflow="overflow" horzOverflow="overflow" wrap="none" lIns="36000" tIns="0" rIns="36000" bIns="0" rtlCol="0" anchor="${o.anchor}"/><a:lstStyle/>` +
+                        `<a:p><a:pPr algn="${o.algn}"/>${run}</a:p></xdr:txBody></xdr:sp>`);
+                };
+                line('背骨', lay.spine.x1, 0, lay.spine.x2, 0, 7, 'lg');
+                lay.bones.forEach((b, i) => line('骨の線' + (i + 1), b.x1, b.y1, b.x2, b.y2, b.depth === 1 ? 3.5 : 2, 'med'));
+                lay.labels.forEach((l, i) => {
+                    const t = l.node.text || '', c = (l.color || '#333333').replace('#', '');
+                    if (l.depth === 0) box('結果', l.x, l.y, l.w, l.h, { fill: 'FFC000', stroke: '000000', strokeW: 3, text: t, color: '000000', size: 1350, bold: true, algn: 'ctr', anchor: 'ctr' });
+                    else if (l.depth === 1) box('大骨' + i, l.x, l.y, l.w, l.h, { fill: c, stroke: c, strokeW: 2, text: t, color: xlIsLight(c) ? '000000' : 'FFFFFF', size: 975, bold: true, algn: 'ctr', anchor: 'ctr' });
+                    else if (l.row) box('要因' + i, l.x, l.y, l.w, l.h, { text: t, color: '222222', size: 975, algn: l.dir > 0 ? 'r' : 'l', anchor: l.sgn < 0 ? 'b' : 't' });
+                    else box('要因' + i, l.x, l.y, l.w, l.h, { fill: 'FFFFFF', stroke: c, strokeW: 2, text: t, color: c, size: 975, algn: 'ctr', anchor: 'ctr' });
+                });
+                const W = E(lay.vw), H = E(lay.vh);
+                return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+                    '<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">' +
+                    '<xdr:oneCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>2</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from>' +
+                    `<xdr:ext cx="${W}" cy="${H}"/>` +
+                    `<xdr:grpSp><xdr:nvGrpSpPr><xdr:cNvPr id="2" name="${xlEsc(title)}"/><xdr:cNvGrpSpPr/></xdr:nvGrpSpPr>` +
+                    `<xdr:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${W}" cy="${H}"/><a:chOff x="0" y="0"/><a:chExt cx="${W}" cy="${H}"/></a:xfrm></xdr:grpSpPr>` +
+                    parts.join('') + '</xdr:grpSp><xdr:clientData/></xdr:oneCellAnchor></xdr:wsDr>';
+            }
+            // ZIP(無圧縮)を組み立てる。.xlsx は ZIP なので、ライブラリ無しでここで作る。
+            const crcTable = (() => {
+                const t = new Uint32Array(256);
+                for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1); t[n] = c >>> 0; }
+                return t;
+            })();
+            const crc32 = (u8) => { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = crcTable[(c ^ u8[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+            function zipStore(files) {
+                const enc = new TextEncoder(), now = new Date();
+                const dosTime = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
+                const dosDate = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+                const chunks = [], central = [];
+                let offset = 0;
+                files.forEach(f => {
+                    const name = enc.encode(f.name), data = enc.encode(f.text), crc = crc32(data);
+                    const lh = new DataView(new ArrayBuffer(30));
+                    lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, 0, true);
+                    lh.setUint16(10, dosTime, true); lh.setUint16(12, dosDate, true); lh.setUint32(14, crc, true);
+                    lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true); lh.setUint16(26, name.length, true); lh.setUint16(28, 0, true);
+                    chunks.push(new Uint8Array(lh.buffer), name, data);
+                    const ch = new DataView(new ArrayBuffer(46));
+                    ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint16(10, 0, true);
+                    ch.setUint16(12, dosTime, true); ch.setUint16(14, dosDate, true); ch.setUint32(16, crc, true);
+                    ch.setUint32(20, data.length, true); ch.setUint32(24, data.length, true); ch.setUint16(28, name.length, true);
+                    ch.setUint32(42, offset, true);
+                    central.push(new Uint8Array(ch.buffer), name);
+                    offset += 30 + name.length + data.length;
+                });
+                const centralSize = central.reduce((s, c) => s + c.length, 0);
+                const end = new DataView(new ArrayBuffer(22));
+                end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+                end.setUint32(12, centralSize, true); end.setUint32(16, offset, true);
+                return new Blob([...chunks, ...central, new Uint8Array(end.buffer)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+            }
+            // 図のレイアウトから .xlsx(Blob)を作る。シート名は Excel の制約(31文字・\ / ? * [ ] :は不可)に合わせる
+            function buildXlsx(lay, title) {
+                const sheetName = (title.replace(/[\\/?*\[\]:]/g, '_').slice(0, 31)) || '特性要因図';
+                const NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+                const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+                const head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+                return zipStore([
+                    { name: '[Content_Types].xml', text: head + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+                        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>' +
+                        '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+                        '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' +
+                        '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+                        '<Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/></Types>' },
+                    { name: '_rels/.rels', text: head + `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/officeDocument" Target="xl/workbook.xml"/></Relationships>` },
+                    { name: 'xl/workbook.xml', text: head + `<workbook ${NS}><bookViews><workbookView/></bookViews><sheets><sheet name="${xlEsc(sheetName)}" sheetId="1" r:id="rId1"/></sheets></workbook>` },
+                    { name: 'xl/_rels/workbook.xml.rels', text: head + `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${REL}/styles" Target="styles.xml"/></Relationships>` },
+                    { name: 'xl/styles.xml', text: head + '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="1"><font><sz val="11"/><name val="Yu Gothic"/></font></fonts>' +
+                        '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>' +
+                        '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/></cellXfs></styleSheet>' },
+                    { name: 'xl/worksheets/sheet1.xml', text: head + `<worksheet ${NS}><sheetViews><sheetView showGridLines="0" workbookViewId="0"/></sheetViews>` +
+                        `<sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>${xlEsc(title)}</t></is></c></row></sheetData><drawing r:id="rId1"/></worksheet>` },
+                    { name: 'xl/worksheets/_rels/sheet1.xml.rels', text: head + `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/drawing" Target="../drawings/drawing1.xml"/></Relationships>` },
+                    { name: 'xl/drawings/drawing1.xml', text: xlDrawingXml(lay, title) },
+                ]);
+            }
+
             /* ============ ツリー操作 ============ */
             // 親の骨のどちら側の子か: 背骨の子は node.side(上/下)、それ以外は node.flip(左/右・外/内)
             const sameGroup = (root, parent, g) => (c) => parent === root ? ((c.side === 1 ? 1 : -1) === g.side) : (!!c.flip === !!g.flip);
@@ -2417,6 +2529,7 @@
                 { selector: '#fbHistory', title: '元に戻す・やり直し', description: '30世代まで戻せます(Ctrl+Z / Ctrl+Y)。戻せるのは自分の操作だけで、他の人の変更は巻き戻りません。', placement: 'bottom' },
                 { selector: '#fbFit', title: '全体表示', description: '図全体が画面に収まる位置と大きさに戻します。', placement: 'bottom' },
                 { selector: '#fbPrint', title: '印刷', description: '図全体をA4横の1ページに収めて印刷します。', placement: 'bottom' },
+                { selector: '#fbExcel', title: 'Excel出力', description: '図を、編集できるExcelの図形(四角形・線・矢印)として書き出します。資料への貼り付けや、Excel上での手直しに使えます。', placement: 'bottom' },
                 { selector: '#fbBackBtn', title: '一覧に戻る', description: '図の編集が終わったら、ここから一覧(ホーム画面)に戻れます。\nハイライトされた「一覧に戻る」をクリックしてください。', placement: 'bottom', action: 'click' },
                 { selector: '#fbTutorialCard .fb-card-del', title: '図を削除する', description: '不要になった図は、カードのゴミ箱ボタンで削除できます(他の人の画面からも消えます)。\nハイライトされたゴミ箱をクリックして、練習用の図を削除しましょう。', placement: 'bottom', action: 'click', wait: 12000 },
                 { title: 'チュートリアルは以上です', description: '練習用の図は削除しました。特性要因図の一覧(ホーム画面)にある「使い方」ボタンから、いつでも見返せます。', placement: 'center' },
@@ -3130,6 +3243,21 @@
                         window.print();
                     };
 
+                    /* --- Excel出力: 図形のグループとして .xlsx をダウンロードする --- */
+                    const exportExcel = () => {
+                        if (!current.value) return;
+                        const lay = layoutFishbone(current.value.root, '');      // 入力中の枠の広がりは含めない
+                        const name = diagLabel.value || '特性要因図';
+                        const blob = buildXlsx(lay, name);
+                        const a = document.createElement('a');
+                        a.href = URL.createObjectURL(blob);
+                        a.download = name.replace(/[\\/:*?"<>|]/g, '_') + '.xlsx';
+                        document.body.appendChild(a);
+                        a.click();
+                        a.remove();
+                        setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+                    };
+
                     /* --- 見た目 --- */
                     const labelStyle = (l) => {
                         const st = labelBase(l);
@@ -3143,7 +3271,7 @@
                         return { background: '#fff', color: l.color, border: '2px solid ' + l.color, borderRadius: '3px' };
                     };
 
-                    return { diagLabel, renameCurrent, stageRef, stageH, viewBox, hitW, onWheel, onSvgDown, onContextMenu, onSvgMove, onSvgClick, autoArrange, fitView, printDiagram,
+                    return { exportExcel, diagLabel, renameCurrent, stageRef, stageH, viewBox, hitW, onWheel, onSvgDown, onContextMenu, onSvgMove, onSvgClick, autoArrange, fitView, printDiagram,
                         drag, onLabelDown, onBoneDown, editingId, hover, svgRef, layout, ghost, canUndo, canRedo, undo, redo, saveError,
                         onHover, addFromGhost, startEdit, commitEdit, cancelEdit, removeNode, labelStyle };
                 }
