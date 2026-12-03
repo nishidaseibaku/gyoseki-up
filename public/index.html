@@ -1181,10 +1181,10 @@
                 </foreignObject>
 
                 <!-- ドラッグ中に掴んでいる枠 -->
-                <g v-if="drag && drag.active && drag.node" pointer-events="none" opacity=".85">
-                    <rect :x="drag.x - drag.w / 2" :y="drag.y - drag.h / 2" :width="drag.w" :height="drag.h" rx="3"
+                <g v-if="drag && drag.active && drag.node" :ref="setFloatEl" pointer-events="none" opacity=".85">
+                    <rect :x="-drag.w / 2" :y="-drag.h / 2" :width="drag.w" :height="drag.h" rx="3"
                           fill="#fff" stroke="#0d6efd" stroke-width="2"></rect>
-                    <text :x="drag.x" :y="drag.y" text-anchor="middle" dominant-baseline="central" font-size="13" fill="#000">{{ drag.node.text || '未入力' }}</text>
+                    <text x="0" y="0" text-anchor="middle" dominant-baseline="central" font-size="13" fill="#000">{{ drag.node.text || '未入力' }}</text>
                 </g>
             </svg>
         </div>
@@ -2110,7 +2110,9 @@
                深さ0=結果(頭) / 奇数=斜めの骨(枠つきラベル) / 偶数=横の骨(線の上に文字)
                背骨の上下に大骨を並べ、子は親の骨の両側(左右・上下)に出せる。 */
             const PALETTE = ['#0d6efd', '#dc3545', '#198754', '#fd7e14', '#6f42c1', '#d63384', '#0dcaf0', '#6c757d'];
-            const FB = { SLANT: 0.35, BOX_H: 28, ROW_LBL_H: 24, ROW_MIN: 32, DIAG_MIN: 72, PAD0: 18, HEAD_H: 56, GHOST_H: 64, ATTACH_GAP: 30, SPINE_GAP: 40 };
+            // PAD0: 骨の根元から最初の子までの距離 / ATTACH_GAP・SPINE_GAP: 反対側の骨の付け根どうしの最小距離 / ROW_MIN: 同じ側の横の骨どうしの最小間隔。
+            // いずれも、矢印の先端どうしが近づきすぎないための値。
+            const FB = { SLANT: 0.35, BOX_H: 28, ROW_LBL_H: 24, ROW_MIN: 42, DIAG_MIN: 72, PAD0: 38, HEAD_H: 56, GHOST_H: 64, ATTACH_GAP: 46, SPINE_GAP: 58 };
             const HISTORY_MAX = 30;
 
             let fbCtx = null, fbFamily = null;
@@ -2200,7 +2202,7 @@
             }
             function layoutFishbone(root, editingId) {
                 const ctx = { bones: [], labels: [], color: '#333' };
-                const cur = { '-1': 24, '1': 24 };
+                const cur = { '-1': FB.SPINE_GAP + 4, '1': FB.SPINE_GAP + 4 };   // 頭に一番近い大骨も、背骨の先端の大きな矢印から離す
                 const spineKids = { '-1': [], '1': [] };
                 const spineAtt = { '-1': [], '1': [] };
                 root.children.forEach((c, i) => {
@@ -3057,8 +3059,17 @@
                     });
                     const dragBaseLayout = computed(() => dragBaseTree.value ? layoutFishbone(dragBaseTree.value, '') : null);
                     const ghostLayout = computed(() => dragBaseLayout.value || realLayout.value);
+                    // プレビューの再配置は、移動先が変わったときと、位置が PREVIEW_STEP 以上動いたときだけ行う。
+                    // (マウスを1px動かすたびに図全体を再配置すると重いため。離したときの位置は、細かい値のまま確定する)
+                    const PREVIEW_STEP = 8;
+                    const previewGhost = Vue.shallowRef(null);
+                    const ghostKey = computed(() => {
+                        const g = ghost.value;
+                        return g ? [g.parentId, g.side ?? '', g.flip ? 1 : 0, g.index, Math.round(g.pos / PREVIEW_STEP), Math.round(g.len / PREVIEW_STEP)].join('|') : '';
+                    });
+                    watch(ghostKey, () => { previewGhost.value = ghost.value ? { ...ghost.value } : null; }, { flush: 'sync', immediate: true });
                     const previewTree = computed(() => {
-                        const g = ghost.value, n = movingNode.value;
+                        const g = previewGhost.value, n = movingNode.value;
                         if (!g || !n || !dragBaseTree.value) return null;
                         const t = JSON.parse(JSON.stringify(dragBaseTree.value));
                         return insertAt(t, JSON.parse(JSON.stringify(n)), g) ? t : null;
@@ -3075,7 +3086,7 @@
                     // 配置が変わるたびに、各骨・各枠の位置を、いま見えている位置から新しい位置へ補間する(約0.2秒)。
                     // 文字の入力中は、1文字ごとに動かないよう補間しない。
                     const layout = Vue.shallowRef(null);                 // 画面に描く配置(補間中の途中経過を含む)
-                    const ANIM_MS = 200;
+                    const ANIM_MS = 140;
                     let animTimer = null, animDiagId = null;
                     const lerp = (a, b, t) => a + (b - a) * t;
                     const blendLayout = (from, to, t) => {
@@ -3099,7 +3110,7 @@
                             const t = Math.min(1, (performance.now() - t0) / ANIM_MS);
                             if (t >= 1) { layout.value = to; animTimer = null; return; }
                             layout.value = blendLayout(from, to, 1 - Math.pow(1 - t, 3));
-                            animTimer = setTimeout(step, 16);        // 背景のタブでも必ず最後まで進むよう、タイマーで進める
+                            animTimer = setTimeout(step, 33);        // 約30コマ/秒。背景のタブでも必ず最後まで進むよう、タイマーで進める
                         };
                         step();
                     };
@@ -3185,6 +3196,21 @@
                         if (e.button !== 0 || editingId.value) return;
                         drag.value = { node: null, ids: new Set(), sx: e.clientX, sy: e.clientY, x: 0, y: 0, active: false };
                     };
+                    // 掴んでいる枠は、マウスの位置へ直接移す(Vueの再描画を通さない)。
+                    // 移動先の判定やプレビューなど、図全体の再配置が要る処理は、MOVE_THROTTLE_MS ごとに間引いて行う。
+                    const dragPt = { x: 0, y: 0 };
+                    const MOVE_THROTTLE_MS = 40;
+                    let floatEl = null, lastP = null, lastApplyAt = 0, moveTimer = null;
+                    const moveFloat = () => { if (floatEl) floatEl.setAttribute('transform', `translate(${dragPt.x} ${dragPt.y})`); };
+                    const setFloatEl = (el) => { floatEl = el; moveFloat(); };
+                    const applyDragMove = () => {
+                        if (moveTimer) { clearTimeout(moveTimer); moveTimer = null; }
+                        lastApplyAt = performance.now();
+                        const d = drag.value;
+                        if (!d || !d.active || !lastP) return;
+                        if (d.node) snapToNearest(lastP);                                   // 既存の枠の移動: 最寄りの骨へ吸着
+                        else if (hover.value) hover.value = { ...hover.value, x: lastP.x, y: lastP.y, overLabel: false };   // 新規: 掴んだ骨の子として自由に配置
+                    };
                     const onWindowMove = (e) => {
                         if (pan) {
                             if (Math.hypot(e.clientX - pan.sx, e.clientY - pan.sy) > 3) panMoved = true;
@@ -3201,9 +3227,12 @@
                             document.body.classList.add('fb-dragging');
                         }
                         const p = toSvg(e);
-                        d.x = p.x; d.y = p.y;
-                        if (d.node) snapToNearest(p);                                   // 既存の枠の移動: 最寄りの骨へ吸着
-                        else if (hover.value) hover.value = { ...hover.value, x: p.x, y: p.y, overLabel: false };   // 新規: 掴んだ骨の子として自由に配置
+                        dragPt.x = p.x; dragPt.y = p.y;
+                        moveFloat();
+                        lastP = p;
+                        const dt = performance.now() - lastApplyAt;
+                        if (dt >= MOVE_THROTTLE_MS) applyDragMove();
+                        else if (!moveTimer) moveTimer = setTimeout(applyDragMove, MOVE_THROTTLE_MS - dt);
                     };
                     const onWindowUp = () => {
                         if (pan) { pan = null; document.body.classList.remove('fb-panning'); return; }
@@ -3211,11 +3240,13 @@
                         if (!d) return;
                         document.body.classList.remove('fb-dragging');
                         if (d.active) {
+                            applyDragMove();                                   // 間引いていた最後のマウス位置を反映してから確定する
                             if (d.node) moveNode(d.node, ghost.value);       // 既存の枠の移動
                             else addFromGhost();                             // ゴーストを引っ張って新規追加
                             justDragged = true;
                             setTimeout(() => { justDragged = false; }, 0);   // 直後のclickで編集に入らないように
                         }
+                        lastP = null;
                         drag.value = null;
                         hover.value = null;
                     };
@@ -3362,7 +3393,7 @@
                         return { background: '#fff', color: l.color, border: '2px solid ' + l.color, borderRadius: '3px' };
                     };
 
-                    return { hl, exportExcel, diagLabel, renameCurrent, stageRef, stageH, viewBox, hitW, onWheel, onSvgDown, onContextMenu, onSvgMove, onSvgClick, autoArrange, fitView, printDiagram,
+                    return { setFloatEl, hl, exportExcel, diagLabel, renameCurrent, stageRef, stageH, viewBox, hitW, onWheel, onSvgDown, onContextMenu, onSvgMove, onSvgClick, autoArrange, fitView, printDiagram,
                         drag, onLabelDown, onBoneDown, editingId, hover, svgRef, layout, ghost, canUndo, canRedo, undo, redo, saveError,
                         onHover, addFromGhost, startEdit, commitEdit, cancelEdit, removeNode, labelStyle };
                 }
