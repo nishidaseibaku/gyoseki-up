@@ -384,6 +384,8 @@
         .fb-arrange:hover { transform: translateY(-1px); box-shadow: 0 8px 20px rgba(13, 110, 253, .5); }
         .fb-arrange:active { transform: translateY(1px); }
         .fb-side-btn { font-weight: 500; padding: .45rem 1rem; border-radius: 999px; }
+        .fb-hl-parent { stroke: #0d6efd; stroke-width: 14; stroke-opacity: .3; stroke-linecap: round; }
+        .fb-hl-child { stroke: #0d6efd; stroke-width: 7; stroke-opacity: .55; stroke-linecap: round; }
         .fb-hit { stroke: transparent; stroke-width: 18; pointer-events: stroke; cursor: copy; }
         .fb-ghost line { stroke: #0d6efd; stroke-width: 2.5; stroke-dasharray: 6 4; opacity: .55; }
         .fb-ghost rect { fill: #e7f0ff; stroke: #0d6efd; stroke-dasharray: 5 3; opacity: .7; }
@@ -1143,11 +1145,16 @@
                     </marker>
                 </defs>
 
-                <line :x1="layout.spine.x1" y1="0" :x2="layout.spine.x2" y2="0" stroke="#222" stroke-width="7" marker-end="url(#fb-arrow-lg)"></line>
+                <!-- いま掴んでいるもの(追加しようとしているもの)がつながる骨を、青くハイライト -->
+            <g v-if="hl" pointer-events="none">
+                <line :x1="hl.parent.x1" :y1="hl.parent.y1" :x2="hl.parent.x2" :y2="hl.parent.y2" class="fb-hl-parent"></line>
+                <line v-if="hl.child" :x1="hl.child.x1" :y1="hl.child.y1" :x2="hl.child.x2" :y2="hl.child.y2" class="fb-hl-child"></line>
+            </g>
+            <line :x1="layout.spine.x1" y1="0" :x2="layout.spine.x2" y2="0" stroke="#222" stroke-width="7" marker-end="url(#fb-arrow-lg)"></line>
                 <line v-for="b in layout.bones" :key="'b' + b.id" :x1="b.x1" :y1="b.y1" :x2="b.x2" :y2="b.y2"
                       stroke="#222" :stroke-width="b.depth === 1 ? 3.5 : 2" marker-end="url(#fb-arrow)"></line>
 
-                <g v-if="ghost" class="fb-ghost" pointer-events="none">
+                <g v-if="ghost && !(drag && drag.active && drag.node)" class="fb-ghost" pointer-events="none">
                     <line v-for="(l, i) in ghost.lines" :key="i" :x1="l.x1" :y1="l.y1" :x2="l.x2" :y2="l.y2"></line>
                     <rect :x="ghost.rect.x" :y="ghost.rect.y" :width="ghost.rect.w" :height="ghost.rect.h" rx="3"></rect>
                     <text :x="ghost.rect.x + ghost.rect.w / 2" :y="ghost.rect.y + ghost.rect.h / 2" text-anchor="middle" dominant-baseline="central">＋ 追加</text>
@@ -2460,6 +2467,20 @@
                 const prev = i > 0 ? arr[i - 1].order : null, next = i < arr.length - 1 ? arr[i + 1].order : null;
                 node.order = prev == null && next == null ? 0 : prev == null ? next - 1 : next == null ? prev + 1 : (prev + next) / 2;
             };
+            // ghost(移動先/追加先の指定)どおりに、node を root の木の中へ入れる。g.index は「node を除いた並び」での位置
+            const insertAt = (root, node, g) => {
+                const target = findNode(root, g.parentId);
+                if (!target) return false;
+                if (target === root) { node.side = g.side; delete node.flip; }
+                else { delete node.side; if (g.flip) node.flip = true; else delete node.flip; }
+                node.pos = Math.round(g.pos);
+                if (g.len != null) node.len = Math.round(g.len); else delete node.len;
+                const group = target.children.filter(sameGroup(root, target, g));
+                const at = g.index < group.length ? target.children.indexOf(group[g.index]) : target.children.length;
+                target.children.splice(at, 0, node);
+                setOrder(target, node);
+                return true;
+            };
             const recsOf = (snap) => { const m = {}; snap.forEach(d => { m[d.id] = d.data(); }); return m; };
 
             /* ============ Firestore ============ */
@@ -2523,7 +2544,7 @@
                 { selector: '#fbNewCard', title: '図を作ってみましょう', description: 'ハイライトされた「新規作成」をクリックして、練習用の空の図を作ります。\n(この図は、チュートリアルの最後に削除します)', placement: 'bottom', action: 'click', wait: 12000 },
                 { selector: '#fbHeadLabel', title: '結果(魚の頭)を入力', description: '魚の頭には、解決したい問題や目標(結果)を書きます。クリックすると文字を入力でき、Enterで確定します。\n※チュートリアル中は、図に触れないようになっています。説明をご覧ください。', placement: 'bottom', wait: 12000 },
                 { selector: '#fbStage', title: '骨を足す', description: '背骨や骨にカーソルを合わせると、追加される骨が薄く(ゴースト)表示されます。\n好きな位置へ動かして左クリックすると、骨と入力ボックスが作られます。右クリックでゴーストを消せ、骨に再び合わせると作成に戻ります。', placement: 'corner' },
-                { selector: '#fbStage', title: '編集と移動', description: '枠をクリックすると文字を編集でき、枠のゴミ箱ボタンで骨を削除できます。\n枠を掴んで引っ張ると、縦横自由に位置を変えたり、別の骨の子へ移したりできます。', placement: 'corner' },
+                { selector: '#fbStage', title: '編集と移動', description: '枠をクリックすると文字を編集でき、枠のゴミ箱ボタンで骨を削除できます。\n枠を掴んで引っ張ると、縦横自由に位置を変えたり、別の骨の子へ移したりできます。動かしている間は、ほかの骨がどう動くかが滑らかに表示され、つなぎ先の骨が青くハイライトされます。', placement: 'corner' },
                 { selector: '#fbStage', title: '表示を動かす', description: 'マウスホイールで拡大・縮小、空白部分をドラッグで移動できます。', placement: 'corner' },
                 { selector: '#fbArrange', title: '整列', description: '骨の位置を自動で整えます。子の骨を両側に互い違いに配置し、枠や矢印が重ならないようにします。\n他の人が手動で決めた配置もやり直されるので、押す前に声をかけると安心です。', placement: 'bottom' },
                 { selector: '#fbHistory', title: '元に戻す・やり直し', description: '30世代まで戻せます(Ctrl+Z / Ctrl+Y)。戻せるのは自分の操作だけで、他の人の変更は巻き戻りません。', placement: 'bottom' },
@@ -2796,7 +2817,6 @@
                     };
                     let editOrig = '';
                     const fontTick = ref(0);                              // Webフォント読込後に文字幅を測り直す
-                    const layout = computed(() => { fontTick.value; return current.value ? layoutFishbone(current.value.root, editingId.value) : null; });
 
                     /* --- 骨単位の保存と、30世代の取り消し/やり直し ---
                        履歴は「変わった骨だけ」の差分(before/after)。取り消しても、他の人が編集した別の骨は巻き戻らない。 */
@@ -2933,7 +2953,7 @@
                     };
                     // 図全体が表示範囲にちょうど収まる位置と縮尺にする
                     const fitView = () => {
-                        const lay = layout.value;
+                        const lay = realLayout.value;
                         if (!lay) return;
                         const { w, h } = box.value;
                         const k = Math.max(0.6, lay.vw / w, lay.vh / h);
@@ -2990,7 +3010,7 @@
                     };
                     const subtreeIds = (node, set = new Set()) => { set.add(node.id); node.children.forEach(c => subtreeIds(c, set)); return set; };
                     const ghost = computed(() => {
-                        const h = hover.value, lay = layout.value, root = current.value && current.value.root;
+                        const h = hover.value, lay = ghostLayout.value, root = current.value && current.value.root;
                         if (!h || !lay) return null;
                         if (!isValidTarget(h.boneId)) return null;
                         // pos = 親の骨の根元からの距離(横位置) / len = 骨の長さ(縦位置)。確定するとこの位置・長さでそのまま付く。
@@ -3021,9 +3041,89 @@
                         return { parentId: b.id, flip, index: b.childPos.filter(c => c.flip === flip && c.p < off).length, pos: off, len,
                             ...diagGhost(b.x2 + b.dir * off, b.y2, kidSgn, len) };
                     });
+                    // ===== 配置の表示 =====
+                    // 通常は realLayout(いまの図そのまま)。枠を掴んで動かしている間は、その骨を「移動先に置いた場合」の配置を
+                    // その場で計算して表示し、ほかの骨がどう動くかが分かるようにする。移動先の判定(ghost)は、掴んだ骨を取り除いた
+                    // 配置(dragBaseLayout)を基準にする。表示の配置を基準にすると、表示が動くたびに移動先が変わってしまうため。
+                    const realLayout = computed(() => { fontTick.value; return current.value ? layoutFishbone(current.value.root, editingId.value) : null; });
+                    const movingNode = computed(() => (drag.value && drag.value.active && drag.value.node) ? drag.value.node : null);
+                    const dragBaseTree = computed(() => {
+                        const n = movingNode.value;
+                        if (!n || !current.value) return null;
+                        const t = JSON.parse(JSON.stringify(current.value.root));
+                        const p = findParent(t, n.id);
+                        if (p) p.children.splice(p.children.findIndex(c => c.id === n.id), 1);
+                        return t;
+                    });
+                    const dragBaseLayout = computed(() => dragBaseTree.value ? layoutFishbone(dragBaseTree.value, '') : null);
+                    const ghostLayout = computed(() => dragBaseLayout.value || realLayout.value);
+                    const previewTree = computed(() => {
+                        const g = ghost.value, n = movingNode.value;
+                        if (!g || !n || !dragBaseTree.value) return null;
+                        const t = JSON.parse(JSON.stringify(dragBaseTree.value));
+                        return insertAt(t, JSON.parse(JSON.stringify(n)), g) ? t : null;
+                    });
+                    const targetLayout = computed(() => {
+                        if (movingNode.value) {
+                            if (previewTree.value) return layoutFishbone(previewTree.value, '');
+                            if (dragBaseLayout.value) return dragBaseLayout.value;
+                        }
+                        return realLayout.value;
+                    });
+
+                    // ===== 滑らかな移動 =====
+                    // 配置が変わるたびに、各骨・各枠の位置を、いま見えている位置から新しい位置へ補間する(約0.2秒)。
+                    // 文字の入力中は、1文字ごとに動かないよう補間しない。
+                    const layout = Vue.shallowRef(null);                 // 画面に描く配置(補間中の途中経過を含む)
+                    const ANIM_MS = 200;
+                    let animTimer = null, animDiagId = null;
+                    const lerp = (a, b, t) => a + (b - a) * t;
+                    const blendLayout = (from, to, t) => {
+                        const fb = new Map(from.bones.map(b => [b.id, b])), fl = new Map(from.labels.map(l => [l.id, l]));
+                        return {
+                            ...to,
+                            bones: to.bones.map(b => { const f = fb.get(b.id); return f ? { ...b, x1: lerp(f.x1, b.x1, t), y1: lerp(f.y1, b.y1, t), x2: lerp(f.x2, b.x2, t), y2: lerp(f.y2, b.y2, t) } : b; }),
+                            labels: to.labels.map(l => { const f = fl.get(l.id); return f ? { ...l, x: lerp(f.x, l.x, t), y: lerp(f.y, l.y, t), w: lerp(f.w, l.w, t), h: lerp(f.h, l.h, t) } : l; }),
+                            spine: { ...to.spine, x1: lerp(from.spine.x1, to.spine.x1, t) },
+                        };
+                    };
+                    const retarget = (to) => {
+                        if (animTimer) { clearTimeout(animTimer); animTimer = null; }
+                        const from = layout.value, id = current.value ? current.value.id : null;
+                        const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                        const sameDiagram = id === animDiagId;
+                        animDiagId = id;
+                        if (!to || !from || !sameDiagram || reduce || editingId.value) { layout.value = to; return; }
+                        const t0 = performance.now();
+                        const step = () => {
+                            const t = Math.min(1, (performance.now() - t0) / ANIM_MS);
+                            if (t >= 1) { layout.value = to; animTimer = null; return; }
+                            layout.value = blendLayout(from, to, 1 - Math.pow(1 - t, 3));
+                            animTimer = setTimeout(step, 16);        // 背景のタブでも必ず最後まで進むよう、タイマーで進める
+                        };
+                        step();
+                    };
+                    watch(targetLayout, (t) => retarget(t), { immediate: true });
+                    onBeforeUnmount(() => { if (animTimer) clearTimeout(animTimer); });
+
+                    // ===== つなぎ先の骨のハイライト =====
+                    // 枠を掴んでいるとき(または骨を追加しようとしているとき)に、それがどの骨につながるかを青く示す。
+                    const hlParentLabelId = computed(() => (ghost.value && current.value) ? ghost.value.parentId : null);
+                    const hl = computed(() => {
+                        const lay = layout.value, g = ghost.value;
+                        if (!lay || !g || !current.value || editingId.value) return null;
+                        const root = current.value.root;
+                        const seg = (id) => id === root.id ? { x1: lay.spine.x1, y1: 0, x2: lay.spine.x2, y2: 0 } : lay.bones.find(b => b.id === id);
+                        const parent = seg(g.parentId);
+                        if (!parent) return null;
+                        const mv = movingNode.value, child = mv ? lay.bones.find(b => b.id === mv.id) : null;
+                        const pick = (b) => b && ({ x1: b.x1, y1: b.y1, x2: b.x2, y2: b.y2 });
+                        return { parent: pick(parent), child: pick(child) };
+                    });
+
                     // ドラッグ中の移動先として有効か（自分・配下は不可／骨の種類が合わない場所は不可）
                     function isValidTarget(boneId) {
-                        const d = drag.value, lay = layout.value;
+                        const d = drag.value, lay = ghostLayout.value;
                         if (!d || !d.active || !d.node) return true;
                         if (d.ids.has(boneId)) return false;
                         const b0 = lay.bones.find(x => x.id === boneId);
@@ -3037,7 +3137,7 @@
                         return Math.hypot(p.x - (x1 + t * dx), p.y - (y1 + t * dy));
                     };
                     const snapToNearest = (p) => {
-                        const lay = layout.value;
+                        const lay = ghostLayout.value;
                         let best = null, bestD = 160, curD = Infinity;
                         const keep = hover.value && hover.value.boneId;
                         const cands = [{ id: 'spine', x1: lay.spine.x1, y1: 0, x2: lay.spine.x2, y2: 0 }, ...lay.bones];
@@ -3122,20 +3222,10 @@
                     const moveNode = (node, g) => {
                         if (!g) return;
                         const root = current.value.root;
-                        const target = findNode(root, g.parentId), oldParent = findParent(root, node.id);
-                        if (!target || !oldParent) return;
-                        const grp = sameGroup(root, target, g);
-                        const q = target.children.filter(grp).indexOf(node);
-                        const idx = (q >= 0 && q < g.index) ? g.index - 1 : g.index;     // 同じ並びの中を動かすときの位置補正
+                        const oldParent = findParent(root, node.id);
+                        if (!findNode(root, g.parentId) || !oldParent) return;
                         oldParent.children.splice(oldParent.children.indexOf(node), 1);
-                        if (target === root) { node.side = g.side; delete node.flip; }
-                        else { delete node.side; if (g.flip) node.flip = true; else delete node.flip; }
-                        const group = target.children.filter(grp);
-                        const at = idx < group.length ? target.children.indexOf(group[idx]) : target.children.length;
-                        node.pos = Math.round(g.pos);
-                        if (g.len != null) node.len = Math.round(g.len); else delete node.len;
-                        target.children.splice(at, 0, node);
-                        setOrder(target, node);
+                        insertAt(root, node, g);                           // 移動先の判定は「動かす骨を除いた配置」が基準
                         commit();                                          // 移動した骨だけを書く(子孫は親が変わらないので対象外)
                     };
                     const onKeyDown = (e) => {
@@ -3261,6 +3351,7 @@
                     /* --- 見た目 --- */
                     const labelStyle = (l) => {
                         const st = labelBase(l);
+                        if (hlParentLabelId.value && l.id === hlParentLabelId.value) { st.boxShadow = '0 0 0 4px rgba(13, 110, 253, .55)'; if (!st.borderRadius) st.borderRadius = '4px'; }
                         if (drag.value && drag.value.active && drag.value.node && drag.value.node.id === l.id) { st.opacity = '.3'; st.pointerEvents = 'none'; }
                         return st;
                     };
@@ -3271,7 +3362,7 @@
                         return { background: '#fff', color: l.color, border: '2px solid ' + l.color, borderRadius: '3px' };
                     };
 
-                    return { exportExcel, diagLabel, renameCurrent, stageRef, stageH, viewBox, hitW, onWheel, onSvgDown, onContextMenu, onSvgMove, onSvgClick, autoArrange, fitView, printDiagram,
+                    return { hl, exportExcel, diagLabel, renameCurrent, stageRef, stageH, viewBox, hitW, onWheel, onSvgDown, onContextMenu, onSvgMove, onSvgClick, autoArrange, fitView, printDiagram,
                         drag, onLabelDown, onBoneDown, editingId, hover, svgRef, layout, ghost, canUndo, canRedo, undo, redo, saveError,
                         onHover, addFromGhost, startEdit, commitEdit, cancelEdit, removeNode, labelStyle };
                 }
