@@ -1135,7 +1135,7 @@
                 <div v-if="saveError" class="badge text-bg-danger fw-normal">保存できませんでした。通信を確認してください</div>
             </div>
             <svg v-if="layout" ref="svgRef" class="fishbone-svg" :viewBox="viewBox"
-                 @wheel.prevent="onWheel" @contextmenu.prevent="onContextMenu" @mousedown="onSvgDown" @mouseleave="hover = null" @mousemove="onSvgMove" @click="onSvgClick">
+                 @wheel.prevent="onWheel" @contextmenu.prevent="onContextMenu" @mousedown="onSvgDown" @mouseleave="onSvgLeave" @mousemove="onSvgMove" @click="onSvgClick">
                 <defs>
                     <marker id="fb-arrow" viewBox="0 0 10 10" refX="10" refY="5" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto">
                         <path d="M0 0 L10 5 L0 10 z" fill="#222"></path>
@@ -1160,8 +1160,8 @@
                     <text :x="ghost.rect.x + ghost.rect.w / 2" :y="ghost.rect.y + ghost.rect.h / 2" text-anchor="middle" dominant-baseline="central">＋ 追加</text>
                 </g>
 
-                <line :x1="layout.spine.x1" y1="0" :x2="layout.spine.x2" y2="0" class="fb-hit" :style="{ strokeWidth: hitW }" @mousedown="onBoneDown" @mousemove="onHover($event, 'spine')"></line>
-                <line v-for="b in layout.bones" :key="'h' + b.id" :x1="b.x1" :y1="b.y1" :x2="b.x2" :y2="b.y2" class="fb-hit" :style="{ strokeWidth: hitW }"
+                <line :x1="layout.spine.x1" y1="0" :x2="layout.spine.x2" y2="0" class="fb-hit" data-bone="spine" :style="{ strokeWidth: hitW }" @mousedown="onBoneDown" @mousemove="onHover($event, 'spine')"></line>
+                <line v-for="b in layout.bones" :key="'h' + b.id" :x1="b.x1" :y1="b.y1" :x2="b.x2" :y2="b.y2" class="fb-hit" :data-bone="b.id" :style="{ strokeWidth: hitW }"
                       @mousedown="onBoneDown" @mousemove="onHover($event, b.id)"></line>
 
                 <foreignObject v-for="l in layout.labels" :key="'l' + l.id" :x="l.x" :y="l.y" :width="l.w" :height="l.h" style="overflow: visible;">
@@ -2546,7 +2546,7 @@
                 { selector: '#fbNewCard', title: '図を作ってみましょう', description: 'ハイライトされた「新規作成」をクリックして、練習用の空の図を作ります。\n(この図は、チュートリアルの最後に削除します)', placement: 'bottom', action: 'click', wait: 12000 },
                 { selector: '#fbHeadLabel', title: '結果(魚の頭)を入力', description: '魚の頭には、解決したい問題や目標(結果)を書きます。クリックすると文字を入力でき、Enterで確定します。\n※チュートリアル中は、図に触れないようになっています。説明をご覧ください。', placement: 'bottom', wait: 12000 },
                 { selector: '#fbStage', title: '骨を足す', description: '背骨や骨にカーソルを合わせると、追加される骨が薄く(ゴースト)表示されます。\n好きな位置へ動かして左クリックすると、骨と入力ボックスが作られます。右クリックでゴーストを消せ、骨に再び合わせると作成に戻ります。', placement: 'corner' },
-                { selector: '#fbStage', title: '編集と移動', description: '枠をクリックすると文字を編集でき、枠のゴミ箱ボタンで骨を削除できます。\n枠を掴んで引っ張ると、縦横自由に位置を変えたり、別の骨の子へ移したりできます。動かしている間は、ほかの骨がどう動くかが滑らかに表示され、つなぎ先の骨が青くハイライトされます。', placement: 'corner' },
+                { selector: '#fbStage', title: '編集と移動', description: '枠をクリックすると文字を編集でき、枠のゴミ箱ボタンで骨を削除できます。\n枠を掴んで引っ張ると、縦横自由に位置を変えたり、別の骨の子へ移したりできます。つなぎ先は、最後に触れた骨です(掴んだ時点では、いまのつなぎ先)。動かしている間は、ほかの骨がどう動くかが滑らかに表示され、つなぎ先の骨が青くハイライトされます。右クリックかEscで、移動を取り消せます。', placement: 'corner' },
                 { selector: '#fbStage', title: '表示を動かす', description: 'マウスホイールで拡大・縮小、空白部分をドラッグで移動できます。', placement: 'corner' },
                 { selector: '#fbArrange', title: '整列', description: '骨の位置を自動で整えます。子の骨を両側に互い違いに配置し、枠や矢印が重ならないようにします。\n他の人が手動で決めた配置もやり直されるので、押す前に声をかけると安心です。', placement: 'bottom' },
                 { selector: '#fbHistory', title: '元に戻す・やり直し', description: '30世代まで戻せます(Ctrl+Z / Ctrl+Y)。戻せるのは自分の操作だけで、他の人の変更は巻き戻りません。', placement: 'bottom' },
@@ -3004,7 +3004,12 @@
                         addFromGhost();                                                             // 左クリック = ゴーストの位置に作成(ゴーストが無ければ何もしない)
                     };
                     // 右クリック = ゴーストを消して移動モードへ(骨に再度ホバーすると作成モード)
-                    const onContextMenu = () => { hover.value = null; };
+                    const onContextMenu = () => {
+                        if (drag.value && drag.value.active) { drag.value = null; document.body.classList.remove('fb-dragging'); }   // 掴んでいる最中の右クリックは、移動の取り消し
+                        hover.value = null;
+                    };
+                    // キャンバスの外へマウスが出ても、掴んでいる最中は「最後に触れた骨」を保つ
+                    const onSvgLeave = () => { if (!(drag.value && drag.value.active)) hover.value = null; };
                     const diagGhost = (bx, by, sgn, len = FB.GHOST_H) => {
                         const H = len, tx = bx - H * FB.SLANT, ty = by + sgn * H, w = 100;
                         return { lines: [{ x1: tx, y1: ty, x2: bx, y2: by }],
@@ -3141,28 +3146,6 @@
                         const makesDiag = !b0 || b0.kind !== 'diag';     // 背骨・横の骨の上には斜めの骨が付く
                         return makesDiag === (d.depth % 2 === 1);
                     }
-                    // ドラッグ中は、骨に乗っていなくても最寄りの有効な骨にゴーストを吸着させる
-                    const distToSeg = (p, x1, y1, x2, y2) => {
-                        const dx = x2 - x1, dy = y2 - y1, len2 = dx * dx + dy * dy || 1;
-                        const t = Math.max(0, Math.min(1, ((p.x - x1) * dx + (p.y - y1) * dy) / len2));
-                        return Math.hypot(p.x - (x1 + t * dx), p.y - (y1 + t * dy));
-                    };
-                    const snapToNearest = (p) => {
-                        const lay = ghostLayout.value;
-                        let best = null, bestD = 160, curD = Infinity;
-                        const keep = hover.value && hover.value.boneId;
-                        const cands = [{ id: 'spine', x1: lay.spine.x1, y1: 0, x2: lay.spine.x2, y2: 0 }, ...lay.bones];
-                        cands.forEach(c => {
-                            if (!isValidTarget(c.id)) return;
-                            const dist = distToSeg(p, c.x1, c.y1, c.x2, c.y2);
-                            if (c.id === keep) curD = dist;
-                            if (dist < bestD) { bestD = dist; best = c.id; }
-                        });
-                        // 縦に引っ張って骨から離れても、いま掴んでいる骨にゴーストが付いたままにする(別の骨が明らかに近いときだけ乗り換え)
-                        if (keep && curD < bestD + 80) best = keep;
-                        hover.value = best ? { boneId: best, x: p.x, y: p.y } : null;
-                    };
-
                     const addFromGhost = () => {
                         if (justDragged) return;                           // ドラッグで確定した直後のclickは無視
                         const g = ghost.value;
@@ -3201,6 +3184,7 @@
                     const dragPt = { x: 0, y: 0 };
                     const MOVE_THROTTLE_MS = 40;
                     let floatEl = null, lastP = null, lastApplyAt = 0, moveTimer = null;
+                    const lastClient = { x: 0, y: 0 };
                     const moveFloat = () => { if (floatEl) floatEl.setAttribute('transform', `translate(${dragPt.x} ${dragPt.y})`); };
                     const setFloatEl = (el) => { floatEl = el; moveFloat(); };
                     const applyDragMove = () => {
@@ -3208,7 +3192,15 @@
                         lastApplyAt = performance.now();
                         const d = drag.value;
                         if (!d || !d.active || !lastP) return;
-                        if (d.node) snapToNearest(lastP);                                   // 既存の枠の移動: 最寄りの骨へ吸着
+                        if (d.node) {
+                            // 既存の枠の移動も、新規作成と同じ動き。最後に触れた骨につながる(掴んだ時点では、いまのつなぎ先)。
+                            // 位置と長さは、マウスの位置で自由に決まるので、移動先に隙間が無くても、狙った骨につけられる。
+                            const el = document.elementFromPoint(lastClient.x, lastClient.y);
+                            const touched = el && el.classList && el.classList.contains('fb-hit') ? el.getAttribute('data-bone') : null;
+                            let boneId = (hover.value && hover.value.boneId) || d.parentBoneId;
+                            if (touched && isValidTarget(touched)) boneId = touched;
+                            hover.value = { boneId, x: lastP.x, y: lastP.y, overLabel: false };
+                        }
                         else if (hover.value) hover.value = { ...hover.value, x: lastP.x, y: lastP.y, overLabel: false };   // 新規: 掴んだ骨の子として自由に配置
                     };
                     const onWindowMove = (e) => {
@@ -3225,11 +3217,17 @@
                             if (Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 5) return;
                             d.active = true;
                             document.body.classList.add('fb-dragging');
+                            if (d.node) {                                       // 掴んだ時点の「最後に触れた骨」は、いまのつなぎ先
+                                const par = findParent(current.value.root, d.node.id);
+                                d.parentBoneId = par ? (par === current.value.root ? 'spine' : par.id) : null;
+                                hover.value = null;
+                            }
                         }
                         const p = toSvg(e);
                         dragPt.x = p.x; dragPt.y = p.y;
                         moveFloat();
                         lastP = p;
+                        lastClient.x = e.clientX; lastClient.y = e.clientY;
                         const dt = performance.now() - lastApplyAt;
                         if (dt >= MOVE_THROTTLE_MS) applyDragMove();
                         else if (!moveTimer) moveTimer = setTimeout(applyDragMove, MOVE_THROTTLE_MS - dt);
@@ -3393,7 +3391,7 @@
                         return { background: '#fff', color: l.color, border: '2px solid ' + l.color, borderRadius: '3px' };
                     };
 
-                    return { setFloatEl, hl, exportExcel, diagLabel, renameCurrent, stageRef, stageH, viewBox, hitW, onWheel, onSvgDown, onContextMenu, onSvgMove, onSvgClick, autoArrange, fitView, printDiagram,
+                    return { onSvgLeave, setFloatEl, hl, exportExcel, diagLabel, renameCurrent, stageRef, stageH, viewBox, hitW, onWheel, onSvgDown, onContextMenu, onSvgMove, onSvgClick, autoArrange, fitView, printDiagram,
                         drag, onLabelDown, onBoneDown, editingId, hover, svgRef, layout, ghost, canUndo, canRedo, undo, redo, saveError,
                         onHover, addFromGhost, startEdit, commitEdit, cancelEdit, removeNode, labelStyle };
                 }
