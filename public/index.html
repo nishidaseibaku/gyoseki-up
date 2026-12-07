@@ -2934,10 +2934,46 @@
                     watch(diagId, (id) => { if (id) openDiagram(id); }, { immediate: true });
 
                     /* --- 自動整列(1回の操作=履歴1件) --- */
+                    // 同じ階層(同じ親の子)の「順番」とは、親の骨に沿って、いま画面に見えている並び(頭・根元に近い順)のこと。
+                    // 手で位置を決めた図では、これが内部の登録順(作った順など)と一致しないので、整列の前に見えている順を内部の順番にも反映し、
+                    // 整列のあとも、その順番が守られているかを確かめて直す。
+                    const posMapOf = (root) => new Map(layoutFishbone(root, '').bones.map(b => [b.id, b.pos]));
+                    const sortByVisualOrder = (root) => {
+                        const posOf = posMapOf(root);
+                        const walk = (n) => {
+                            const sorted = n.children
+                                .map((c, i) => ({ c, i, p: posOf.has(c.id) ? posOf.get(c.id) : Infinity }))
+                                .sort((a, b) => (a.p - b.p) || (a.i - b.i))      // 位置が同じ(またはNaN)なら、元の並びのまま
+                                .map(x => x.c);
+                            n.children.splice(0, n.children.length, ...sorted);
+                            n.children.forEach((c, i) => { c.order = i; walk(c); });
+                        };
+                        walk(root);
+                    };
+                    // 同じ親の子が、順番どおりに親の骨に沿って並んでいるかを数える。fix なら、逆転している骨を、前の骨より先へずらす
+                    const siblingOrderPass = (root, fix) => {
+                        const posOf = posMapOf(root);
+                        let violations = 0;
+                        const walk = (n) => {
+                            let prev = -Infinity;
+                            n.children.forEach(c => {
+                                let p = posOf.get(c.id);
+                                if (p !== undefined) {
+                                    if (p <= prev) { violations++; if (fix) { p = Math.round(prev + FB.ATTACH_GAP); c.pos = p; } }
+                                    prev = Math.max(prev, p);
+                                }
+                                walk(c);
+                            });
+                        };
+                        walk(root);
+                        return violations;
+                    };
+                    const keepSiblingOrder = (root) => { for (let i = 0; i < 30 && siblingOrderPass(root, true) > 0; i++); };
                     const stripLayout = (n) => { delete n.pos; delete n.len; n.children.forEach(stripLayout); };
                     const autoArrange = () => {
                         if (!current.value) return;
                         const root = current.value.root;
+                        sortByVisualOrder(root);                                // 整列の前に見えている順番を、そのまま内部の順番にする
                         stripLayout(root);
                         // ルール1: 子の骨は親の骨の両側に互い違いに出す
                         //   背骨の子=上/下、斜めの骨の子(横の骨)=左/右、横の骨の子(斜めの骨)=外側(上)/内側(下)
@@ -2948,7 +2984,10 @@
                         });
                         alternate(root);
                         // ルール2: どの枠も、他の枠や骨の線と重ならない
-                        const left = resolveOverlaps(root);
+                        // ルール3: 同じ階層の順番は変えない(両側に振り分けても、親の骨に沿った並び順は、整列の前と同じにする)
+                        keepSiblingOrder(root);
+                        let left = resolveOverlaps(root);
+                        for (let k = 0; k < 4 && siblingOrderPass(root, false) > 0; k++) { keepSiblingOrder(root); left = resolveOverlaps(root); }   // 重なりの解消で順番が逆転したら、直して解消し直す
                         if (left) console.warn(`重なりを${left}件解消できませんでした`);
                         commit();
                         fitView();
